@@ -10,7 +10,7 @@ Administrador; worker de sincronización.
 ## Requisitos
 | ID | El sistema debe… | Estado | Verificación |
 |---|---|---|---|
-| LOG-01 | Guardar logos en el disco de medios configurado (`CLICKTAP_MEDIA_DISK`; Supabase Storage cuando está activo) y usar ese disco para páginas nuevas. | ✅ | SharedCatalogTest: new_pages_use_remote_disk_when_configured |
+| LOG-01 | Guardar logos en el disco de medios configurado (`CLICKTAP_MEDIA_DISK`; Supabase Storage cuando está activo) y usar ese disco para páginas nuevas. Al reemplazar el logo de una página que seguía en otro disco (p. ej. Supabase tras pasar a la base propia), el nuevo se sube al disco configurado y la página pasa a ese disco; editar otros campos no lo cambia. | ✅ | SharedCatalogTest: new_pages_use_remote_disk_when_configured; OwnDatabaseModeTest: a_page_left_on_supabase_gets_its_new_logo_on_the_server_disk, editing_other_fields_keeps_the_logo_on_its_current_disk |
 | LOG-02 | Calcular una paleta recomendada a partir del logo, ignorando el fondo blanco, y permitir restaurarla desde un logo guardado. | ✅ | LogoPaletteTest; AdminPanelTest: recommended_colors_can_be_restored_from_a_saved_logo |
 | LOG-03 | No sustituir la paleta elegida al cambiar el logo si está activado «Conservar los colores». | 🟡 | Manual. |
 | LOG-04 | Descargar un logo privado una sola vez a una caché local que sobrevive a la pérdida del objeto remoto. | ✅ | LogoCacheTest: private_logo_is_downloaded_once_and_survives_loss_of_the_remote_object |

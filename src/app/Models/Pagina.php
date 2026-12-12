@@ -69,6 +69,10 @@ class Pagina extends Model
             if ($pagina->isDirty('slug')) {
                 throw new LogicException('El slug de una página no se puede modificar.');
             }
+            // Un logo nuevo se sube siempre al disco configurado; la página deja el disco anterior (p. ej. Supabase).
+            if ($pagina->isDirty('logo_path') && filled($pagina->logo_path) && ! $pagina->isDirty('logo_disk')) {
+                $pagina->logo_disk = config('clicktap.media_disk', 'public');
+            }
             if ($pagina->isDirty('activo') && $pagina->activo) {
                 if (($pagina->estado_comercial ?? 'por_vender') !== 'por_vender') {
                     throw new LogicException('Solo una página Por vender puede activarse.');

@@ -69,6 +69,7 @@ class LogoCacheTest extends TestCase
 
     public function test_missing_logo_can_be_replaced_without_losing_its_reference_before_save(): void
     {
+        config(['clicktap.media_disk' => 'supabase']);
         $page = Pagina::factory()->create(['logo_disk' => 'supabase', 'logo_path' => 'logos/missing.png']);
         $this->assertNull(app(LogoCache::class)->path($page));
         $this->actingAs(User::factory()->create(['activo' => true]));

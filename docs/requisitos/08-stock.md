@@ -1,5 +1,5 @@
 # 08 — Stock de tarjetas
-Última revisión: 2026-11-09 · Estado: ✅
+Última revisión: 2026-12-11 · Estado: ✅
 
 ## Objetivo
 Controlar productos, compras, pedidos/reservas, chips apartados y producción de acrílicos, con costos y stock siempre trazables.
@@ -22,7 +22,7 @@ Administrador. Fachada: `BusinessLedger`.
 | STK-10 | Ajustar inventario con sentido y motivo obligatorios (conteo, defecto, rotura), actualizando stock y movimientos. | ✅ | BusinessLedgerTest: inventory_adjustments_require_reason_and_update_stock_and_movements |
 | STK-11 | Cargar el inventario inicial (50 tarjetas, 20 acrílicos, 50 chips, 20 reservados). | ✅ | BusinessLedgerTest: load_initial_inventory_sets_up_exact_50_cards_20_acrylics_and_50_chips_with_20_earmarked (cifras por conciliar) |
 | STK-12 | Buscar en compras, pedidos y movimientos antiguos antes de paginar; paginar de a 25; conservar los filtros al cambiar de sección. | ✅ | StockPurchasesTest: search_reaches_old_purchases_orders_and_movements_before_pagination, stock_filters_survive_switching_sections |
-| STK-13 | Reutilizar lecturas en caché y invalidarlas tras una compra. | ✅ | StockPurchasesTest: cached_reads_are_reused_and_invalidated_after_a_purchase |
+| STK-13 | Reutilizar lecturas en caché (20 s) y invalidarlas tras una compra. La lectura se guarda serializada y se restaura permitiendo solo colecciones y filas de consulta, porque las cachés rechazan objetos (`cache.serializable_classes`); si algo no se puede restaurar, se vuelve a leer en vez de fallar. | ✅ | StockPurchasesTest: cached_reads_are_reused_and_invalidated_after_a_purchase; InventoryReadCacheTest |
 | STK-14 | Mostrar una alerta visible cuando el stock cae bajo el mínimo. | 🟡 | Se captura el mínimo; la alerta no está verificada. |
 | STK-15 | Abrir las pantallas de Stock y Contabilidad en el panel. | ✅ | AdminUiTest: stock_tarjetas_and_contabilidad_screens_load_in_admin_panel |
 

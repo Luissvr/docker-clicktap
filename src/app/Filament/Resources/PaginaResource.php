@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
 class PaginaResource extends Resource
@@ -161,10 +162,14 @@ class PaginaResource extends Resource
                                         if ($cachedUrl !== null) {
                                             $url = $cachedUrl;
                                         } else {
+                                            // El logo guardado puede seguir en un disco anterior al configurado para subidas nuevas.
+                                            $diskName = $record instanceof Pagina && $record->logo_path === $file && filled($record->logo_disk)
+                                                ? $record->logo_disk
+                                                : (string) config('clicktap.media_disk', 'public');
                                             try {
-                                                $url = $component->getVisibility() === 'private'
-                                                    ? $component->getDisk()->temporaryUrl($file, now()->addMinutes(5))
-                                                    : $component->getDisk()->url($file);
+                                                $url = $diskName === 'public'
+                                                    ? Storage::disk($diskName)->url($file)
+                                                    : Storage::disk($diskName)->temporaryUrl($file, now()->addMinutes(5));
                                             } catch (Throwable) {
                                                 return null;
                                             }
@@ -177,8 +182,8 @@ class PaginaResource extends Resource
                                             'url' => $url,
                                         ];
                                     })
-                                    ->disk(fn (?Pagina $record): string => $record?->logo_disk ?? config('clicktap.media_disk', 'public'))
-                                    ->visibility(fn (?Pagina $record): string => ($record?->logo_disk ?? config('clicktap.media_disk', 'public')) === 'public' ? 'public' : 'private')
+                                    ->disk(fn (): string => (string) config('clicktap.media_disk', 'public'))
+                                    ->visibility(fn (): string => config('clicktap.media_disk', 'public') === 'public' ? 'public' : 'private')
                                     ->directory('logos')
                                     ->live()
                                     ->helperText(fn (?Pagina $record): string => $record && app(LogoCache::class)->isKnownMissing($record)
@@ -506,11 +511,11 @@ class PaginaResource extends Resource
                                             ->fetchFileInformation(false)
                                             ->disk(fn (): string => MenuFile::disk())
                                             ->directory(MenuFile::DIRECTORY)
-                                            ->saveUploadedFileUsing(static function (Forms\Components\BaseFileUpload $component, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): ?string {
+                                            ->saveUploadedFileUsing(static function (Forms\Components\BaseFileUpload $component, TemporaryUploadedFile $file): ?string {
                                                 try {
                                                     return MenuFile::store($file, $component->getDiskName());
                                                 } catch (\RuntimeException $exception) {
-                                                    \Filament\Notifications\Notification::make()->danger()->title('No se pudo subir el menú')->body($exception->getMessage())->send();
+                                                    Notification::make()->danger()->title('No se pudo subir el menú')->body($exception->getMessage())->send();
 
                                                     return null;
                                                 }
