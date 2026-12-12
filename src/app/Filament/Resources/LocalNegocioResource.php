@@ -25,6 +25,9 @@ class LocalNegocioResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
+    /** Los locales se gestionan desde Clientes; sus formularios siguen disponibles por URL. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $modelLabel = 'local';
 
     protected static ?string $pluralModelLabel = 'locales';

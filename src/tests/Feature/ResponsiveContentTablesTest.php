@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\ClienteResource\Pages\ListClientes;
 use App\Filament\Resources\PaginaResource\Pages\ListPaginas;
 use App\Models\Cliente;
 use App\Models\LocalNegocio;
@@ -15,51 +14,6 @@ use Tests\TestCase;
 class ResponsiveContentTablesTest extends TestCase
 {
     use LazilyRefreshDatabase;
-
-    public function test_clients_offer_creation_and_contact_actions_in_the_compact_layout(): void
-    {
-        Cliente::factory()->create(['nombre_contacto' => null, 'telefono_contacto' => null]);
-
-        $this->actingAs(User::factory()->create(['activo' => true]))
-            ->get('/admin/clientes')
-            ->assertOk()
-            ->assertSee('id="ct-page-title"', false)
-            ->assertSee('x-teleport="#ct-page-title"', false)
-            ->assertSee('Crear cliente')
-            ->assertSee('/admin/clientes/create', false)
-            ->assertSee('Añadir contacto')
-            ->assertSee('Sin contacto')
-            ->assertSee('Sin teléfono')
-            ->assertSee('Filtros');
-    }
-
-    public function test_client_filters_combine_with_phone_search(): void
-    {
-        $this->actingAs(User::factory()->create(['activo' => true]));
-        $complete = Cliente::factory()->create([
-            'nombre_contacto' => 'Ana Pérez',
-            'telefono_contacto' => '+56 9 1234 5678',
-        ]);
-        $missing = Cliente::factory()->create(['nombre_contacto' => null, 'telefono_contacto' => null]);
-        $empty = Cliente::factory()->create(['nombre_contacto' => '', 'telefono_contacto' => '']);
-        LocalNegocio::factory()->create(['cliente_id' => $complete->id]);
-
-        Livewire::test(ListClientes::class)
-            ->filterTable('contacto_completo', true)
-            ->assertCanSeeTableRecords([$complete])
-            ->assertCanNotSeeTableRecords([$missing, $empty])
-            ->filterTable('contacto_completo', false)
-            ->assertCanSeeTableRecords([$missing, $empty])
-            ->assertCanNotSeeTableRecords([$complete])
-            ->resetTableFilters()
-            ->filterTable('con_locales', false)
-            ->assertCanSeeTableRecords([$missing, $empty])
-            ->assertCanNotSeeTableRecords([$complete])
-            ->filterTable('con_locales', true)
-            ->searchTable('1234 5678')
-            ->assertCanSeeTableRecords([$complete])
-            ->assertCanNotSeeTableRecords([$missing, $empty]);
-    }
 
     public function test_pages_keep_all_details_and_actions_with_long_content(): void
     {

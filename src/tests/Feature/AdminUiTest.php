@@ -26,7 +26,6 @@ class AdminUiTest extends TestCase
             ->assertSee('aria-label="ClickTap"', false)
             ->assertSee('Bienvenido a ClickTap')
             ->assertSee('/admin/paginas', false)
-            ->assertSee('/admin/local-negocios', false)
             ->assertSee('/admin/clientes', false)
             ->assertDontSee('ct-shell', false);
     }
@@ -57,7 +56,6 @@ class AdminUiTest extends TestCase
             ->assertSee('ct-sidebar-toggle', false)
             ->assertSee('Resumen')
             ->assertSee('Clientes')
-            ->assertSee('Locales de negocio')
             ->assertSee('Páginas')
             ->assertSee('Stock de tarjetas')
             ->assertSee('Contabilidad')

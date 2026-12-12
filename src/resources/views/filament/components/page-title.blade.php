@@ -1,6 +1,7 @@
 @php
     $isResourceDetail = $this instanceof \Filament\Resources\Pages\Page
-        && ! ($this instanceof \Filament\Resources\Pages\ListRecords);
+        && ! ($this instanceof \Filament\Resources\Pages\ListRecords)
+        && ! ($this instanceof \App\Filament\Resources\ClienteResource\Pages\ListClientes);
     $heading = $this->getHeading();
     $headerHeading = $heading;
     $contentHeading = $heading;

@@ -8,7 +8,6 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PublicacionesSitio;
 use App\Filament\Pages\StockTarjetas;
 use App\Filament\Pages\Ventas;
-use App\Filament\Resources\ClienteResource\Pages\ListClientes;
 use App\Filament\Resources\PaginaResource\Pages\ListPaginas;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
@@ -100,11 +99,6 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::PAGE_START,
                 fn () => view('filament.components.page-title')
-            )
-            ->renderHook(
-                TablesRenderHook::TOOLBAR_START,
-                fn () => view('filament.components.clientes-toolbar'),
-                scopes: ListClientes::class
             )
             ->renderHook(
                 TablesRenderHook::TOOLBAR_START,

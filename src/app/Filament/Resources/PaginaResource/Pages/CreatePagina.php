@@ -35,9 +35,20 @@ class CreatePagina extends CreateRecord
     #[Locked]
     public ?string $ventaId = null;
 
+    /** Local existente (sin página) al que se asociará la nueva página. */
+    #[Locked]
+    public ?string $localId = null;
+
     public function mount(): void
     {
         parent::mount();
+        $localId = request()->query('local_id');
+        if (is_string($localId)) {
+            $local = LocalNegocio::query()->whereKey($localId)->doesntHave('pagina')->first();
+            abort_unless($local, 409, 'Este local ya tiene una página.');
+            $this->localId = $local->getKey();
+            $this->data['nombre_publico'] = $local->nombre_interno;
+        }
         $saleId = request()->query('venta_id');
         if (! is_string($saleId)) {
             return;
@@ -64,9 +75,9 @@ class CreatePagina extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $local = LocalNegocio::query()->create([
-            'nombre_interno' => $data['nombre_publico'],
-        ]);
+        $local = $this->localId
+            ? LocalNegocio::query()->whereKey($this->localId)->doesntHave('pagina')->lockForUpdate()->firstOrFail()
+            : LocalNegocio::query()->create(['nombre_interno' => $data['nombre_publico']]);
         $data['local_id'] = $local->getKey();
 
         $page = parent::handleRecordCreation($data);

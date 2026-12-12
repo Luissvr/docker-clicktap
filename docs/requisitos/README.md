@@ -9,7 +9,7 @@ Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numera
 | Archivo | Prefijo | Módulo | Estado general |
 |---|---|---|---|
 | [01-acceso-y-usuarios.md](01-acceso-y-usuarios.md) | ACC | Inicio de sesión, socios, estado de conexión | ✅ (sin roles) |
-| [02-clientes-y-locales.md](02-clientes-y-locales.md) | CLI | Clientes y locales | ✅ |
+| [02-clientes-y-locales.md](02-clientes-y-locales.md) | CLI | Clientes y locales en una sola vista | ✅ |
 | [03-paginas.md](03-paginas.md) | PAG | Editor de páginas, estado comercial y papelera | ✅ |
 | [04-logos-y-medios.md](04-logos-y-medios.md) | LOG | Logos, paleta y caché local | ✅ |
 | [05-publicacion.md](05-publicacion.md) | PUB | Publicación, retiro y seguimiento (GitHub + Cloudflare) | ✅ / 🟡 sin verificar en real |
