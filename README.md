@@ -184,3 +184,9 @@ docker compose exec db sh -lc 'createdb --username="$POSTGRES_USER" clicktap_tes
 * Si el formulario de acceso muestra que `POST admin/login` no está permitido, recargar con `Ctrl+F5`. Ese mensaje aparece cuando el formulario quedó abierto durante un reinicio y el JavaScript de Livewire no cargó.
 * Comprobar los servicios con `docker compose ps`. Los tres deben aparecer como `Up`.
 * Comprobar Livewire abriendo `http://127.0.0.1:8080/livewire/livewire.js`; debe responder JavaScript.
+
+---
+
+## 10. Producción
+
+El despliegue en el VPS (Docker de producción, base PostgreSQL propia, Cloudflare Tunnel, migración desde Supabase y respaldos) está en [docs/DESPLIEGUE_VPS.md](docs/DESPLIEGUE_VPS.md).

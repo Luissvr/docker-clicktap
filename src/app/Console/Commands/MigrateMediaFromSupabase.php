@@ -7,10 +7,12 @@ use App\Models\Pagina;
 use App\Support\CatalogConnection;
 use App\Support\LogoCache;
 use App\Support\MenuFile;
+use App\Support\PublishedRepositoryFile;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -21,14 +23,17 @@ class MigrateMediaFromSupabase extends Command
 {
     private const SOURCE_DISK = 'supabase';
 
+    private const RECOVERABLE = 'Por recuperar de la publicación';
+
     /** @var array<string, array<string, list<string>>> */
     private array $results = ['Logos' => [], 'Menús' => []];
 
     /**
      * Copia cada archivo al disco configurado en CLICKTAP_MEDIA_DISK y, para los logos, cambia
      * el disco de la página sin tocar su revisión: es una reubicación, no una edición.
+     * Lo que ya no está en Supabase se recupera de la caché local o de la última publicación en GitHub.
      */
-    public function handle(LogoCache $cache): int
+    public function handle(LogoCache $cache, PublishedRepositoryFile $published): int
     {
         if (CatalogConnection::enabled()) {
             $this->error('Ejecuta este comando en el servidor con base propia (CLICKTAP_LOCAL_CATALOG=false). Con la copia local activa, el cambio afectaría a quienes aún leen de Supabase.');
@@ -48,18 +53,20 @@ class MigrateMediaFromSupabase extends Command
 
         $pages = Pagina::query()->where('logo_disk', self::SOURCE_DISK)->whereNotNull('logo_path')->orderBy('slug')->get();
         foreach ($pages as $page) {
-            $this->record('Logos', $this->migrateLogo($page, $source, $target, $targetName, $cache, $apply), $page->slug);
+            $this->record('Logos', $this->migrateLogo($page, $source, $target, $targetName, $cache, $published, $apply), $page->slug);
         }
 
-        $menus = EnlacePagina::query()->where('tipo', 'menu')->whereNotNull('archivo_path')->pluck('archivo_path')->unique()->sort();
-        foreach ($menus as $path) {
-            $this->record('Menús', $this->migrateMenu($path, $source, $target, $apply), $path);
+        $menus = EnlacePagina::query()->with('pagina')->where('tipo', 'menu')->whereNotNull('archivo_path')
+            ->orderBy('archivo_path')->get()->groupBy('archivo_path');
+        foreach ($menus as $path => $links) {
+            $owners = $links->pluck('pagina')->filter()->unique('id')->values();
+            $this->record('Menús', $this->migrateMenu((string) $path, $owners, $source, $target, $published, $apply), (string) $path);
         }
 
         return $this->report($apply, $targetName);
     }
 
-    private function migrateLogo(Pagina $page, Filesystem $source, Filesystem $target, string $targetName, LogoCache $cache, bool $apply): string
+    private function migrateLogo(Pagina $page, Filesystem $source, Filesystem $target, string $targetName, LogoCache $cache, PublishedRepositoryFile $published, bool $apply): string
     {
         $path = (string) $page->logo_path;
         if (preg_match('~^https?://~i', $path)) {
@@ -71,7 +78,9 @@ class MigrateMediaFromSupabase extends Command
 
         try {
             if (! $apply) {
-                return $this->plannedResult($path, $source, $target, $cache->isCached($page));
+                $planned = $this->plannedResult($path, $source, $target, $cache->isCached($page));
+
+                return $planned === 'Sin origen' && $published->isAvailableFor($page) ? self::RECOVERABLE : $planned;
             }
             $contents = $source->exists($path) ? $source->get($path) : null;
             if (! is_string($contents)) {
@@ -102,7 +111,10 @@ class MigrateMediaFromSupabase extends Command
         }
     }
 
-    private function migrateMenu(string $path, Filesystem $source, Filesystem $target, bool $apply): string
+    /**
+     * @param  Collection<int, Pagina>  $owners  Páginas que enlazan el menú, por si hay que recuperarlo de su publicación.
+     */
+    private function migrateMenu(string $path, Collection $owners, Filesystem $source, Filesystem $target, PublishedRepositoryFile $published, bool $apply): string
     {
         if (! MenuFile::isValidPath($path)) {
             return 'Ruta no válida';
@@ -110,11 +122,24 @@ class MigrateMediaFromSupabase extends Command
 
         try {
             if (! $apply) {
-                return $this->plannedResult($path, $source, $target, false);
+                $planned = $this->plannedResult($path, $source, $target, false);
+
+                return $planned === 'Sin origen' && $owners->contains(fn (Pagina $page): bool => $published->isAvailableFor($page))
+                    ? self::RECOVERABLE
+                    : $planned;
             }
             $contents = $source->exists($path) ? $source->get($path) : null;
+            if (! is_string($contents) && $target->exists($path)) {
+                return 'Ya presente';
+            }
+            foreach ($owners as $page) {
+                if (is_string($contents)) {
+                    break;
+                }
+                $contents = $published->fetch($page, 'public/generated/menus/'.rawurlencode($page->slug).'/'.basename($path), MenuFile::MAX_UPLOAD_KB * 1024);
+            }
             if (! is_string($contents)) {
-                return $target->exists($path) ? 'Ya presente' : 'Sin origen';
+                return 'Sin origen';
             }
 
             return $this->copyVerified($path, $contents, $target);

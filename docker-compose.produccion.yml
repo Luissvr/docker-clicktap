@@ -1,0 +1,145 @@
+# Producción de ClickTap en un VPS (Docker Compose 2.24 o superior). Independiente de los archivos de desarrollo.
+#
+#   cp .env.produccion.example .env.produccion   # completar valores (nunca versionar la copia)
+#   docker compose -f docker-compose.produccion.yml --env-file .env.produccion up -d --build
+#
+# Sin puertos web públicos: cloudflared abre el túnel hacia Cloudflare y nginx solo escucha en 127.0.0.1.
+# Procedimiento completo: docs/DESPLIEGUE_VPS.md.
+name: clicktap-produccion
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-php: &php
+  image: clicktap-app:${CLICKTAP_IMAGE_TAG:-latest}
+  pull_policy: never
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  env_file:
+    - ${CLICKTAP_ENV_FILE:-.env.produccion}
+  environment:
+    CLICKTAP_ROLE: worker
+  volumes:
+    - storage_app:/var/www/html/storage/app
+    - storage_framework:/var/www/html/storage/framework
+    - storage_logs:/var/www/html/storage/logs
+  logging: *logging
+
+services:
+  db:
+    # Debian (glibc) y no Alpine: mismo orden alfabético en_US.UTF-8 que Supabase.
+    image: postgres:17
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=50
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-clicktap}
+      POSTGRES_USER: ${DB_USERNAME:-clicktap}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el archivo de entorno}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./.docker/produccion/postgres:/docker-entrypoint-initdb.d:ro
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  app:
+    <<: *php
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: .docker/produccion/Dockerfile
+      target: app
+    environment:
+      CLICKTAP_ROLE: app
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 90s
+
+  publication-worker:
+    <<: *php
+    command: ["clicktap-loop", "clicktap:publication-worker", "--once"]
+    stop_grace_period: 2m
+    depends_on:
+      app:
+        condition: service_healthy
+
+  research-worker:
+    <<: *php
+    command: ["clicktap-loop", "clicktap:research-worker", "--once"]
+    stop_grace_period: 1m
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *php
+    init: true
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  web:
+    image: clicktap-web:${CLICKTAP_IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: .docker/produccion/Dockerfile
+      target: web
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${CLICKTAP_WEB_PORT:-8080}:80"
+    volumes:
+      - storage_app:/var/www/html/storage/app:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres_data:
+  storage_app:
+  storage_framework:
+  storage_logs:

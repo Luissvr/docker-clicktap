@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Pagina;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -150,46 +149,10 @@ final class LogoCache
 
     private function publishedCopy(Pagina $page): ?string
     {
-        $repository = trim((string) config('services.github.repository'));
-        $token = trim((string) config('services.github.token'));
-        $commit = (string) $page->publicacion_commit;
-        $hasCommit = preg_match('/\A[a-f0-9]{40}\z/i', $commit) === 1;
-        if ($repository === '' || $token === '' || (! $hasCommit && $page->publicacion_estado !== 'legado')) {
-            return null;
-        }
-
         $extension = strtolower(pathinfo($page->logo_path, PATHINFO_EXTENSION));
-        $path = 'public/generated/logos/'.rawurlencode($page->slug).'.'.$extension;
-        $base = rtrim((string) config('services.github.api_url', 'https://api.github.com'), '/').'/repos/'.$repository;
-        $client = Http::withToken($token)->acceptJson()->timeout(20)->withHeaders(['User-Agent' => 'ClickTap']);
-        if ($hasCommit) {
-            $response = $client->get($base.'/contents/'.$path, ['ref' => $commit]);
-        }
-        if (! $hasCommit || $response->status() === 404) {
-            $response = $client->get($base.'/contents/'.$path, ['ref' => config('services.github.branch', 'main')]);
-        }
-        if ($response->status() === 404) {
-            return null;
-        }
-        $response->throw();
-        if ((int) $response->json('size', 0) > self::MAX_BYTES) {
-            throw new RuntimeException('La copia publicada supera el tamaño permitido.');
-        }
-        $encoded = $response->json('content');
-        if ($response->json('encoding') === 'base64' && is_string($encoded) && $encoded !== '') {
-            return base64_decode(preg_replace('/\s+/', '', $encoded), true) ?: null;
-        }
 
-        $sha = (string) $response->json('sha');
-        if (preg_match('/\A[a-f0-9]{40}\z/i', $sha) !== 1) {
-            return null;
-        }
-        $blob = $client->get($base.'/git/blobs/'.$sha)->throw();
-        $encoded = $blob->json('content');
-
-        return $blob->json('encoding') === 'base64' && is_string($encoded)
-            ? (base64_decode(preg_replace('/\s+/', '', $encoded), true) ?: null)
-            : null;
+        return app(PublishedRepositoryFile::class)
+            ->fetch($page, 'public/generated/logos/'.rawurlencode($page->slug).'.'.$extension, self::MAX_BYTES);
     }
 
     private function cacheKey(Pagina $page): ?string
