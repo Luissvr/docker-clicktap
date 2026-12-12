@@ -1,5 +1,5 @@
 # 10 — Catálogo compartido y sincronización
-Última revisión: 2026-11-09 · Estado: ✅
+Última revisión: 2026-12-11 · Estado: ✅
 
 ## Objetivo
 Compartir clientes, locales y páginas entre socios con Supabase como origen de escritura y una copia local PostgreSQL para lectura rápida.
@@ -27,4 +27,4 @@ Administrador; worker de sincronización (`clicktap:sync-local-catalog`, cada 20
 - Intervalo de sincronización: 1200 s (`sync_interval_seconds`).
 
 ## Limitaciones y pendientes
-Aislamiento de pruebas: forzar `AUTH_DB_CONNECTION=sqlite` en `phpunit.xml` (PEN-11). Sincronización parcial de la tabla pivote de álbumes: ver [06-albumes.md](06-albumes.md).
+Las pruebas de PostgreSQL usan solo la base `clicktap_test` del contenedor local (OPE-05). Sincronización parcial de la tabla pivote de álbumes: ver [06-albumes.md](06-albumes.md).

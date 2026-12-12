@@ -254,7 +254,7 @@ Para redes sociales **no** se hace scraping autenticado; como mucho se lee `og:t
 ### Fase 0 — Preparación (½ día)
 
 - [ ] D2–D6 resueltas (D1 = OpenRouter, decidido).
-- [ ] Forzar `AUTH_DB_CONNECTION=sqlite` en `phpunit.xml` y confirmar que la suite no abre conexión a Supabase; fijar línea base.
+- [x] Forzar `AUTH_DB_CONNECTION=sqlite` en `phpunit.xml` y confirmar que la suite no abre conexión a Supabase; fijar línea base (2026-12-11, OPE-05).
 - [ ] Añadir claves vacías a `.env.example` y bloque `research` en `config/clicktap.php` (topes, ciudad por defecto, TTL de caché).
 
 **Acepta si:** `php artisan test --compact` corre sin tocar Supabase.

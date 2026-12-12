@@ -1,5 +1,5 @@
 # 13 — Operación y procesos en segundo plano
-Última revisión: 2026-11-09 · Estado: ✅
+Última revisión: 2026-12-11 · Estado: ✅
 
 ## Objetivo
 Dejar documentado cómo se levanta el sistema y qué procesos y comandos lo sostienen.
@@ -11,7 +11,8 @@ Dejar documentado cómo se levanta el sistema y qué procesos y comandos lo sost
 | OPE-02 | Mantener cuatro procesos en segundo plano: planificador (poda diaria 03:15), `publication-worker`, `sync-worker` y `research-worker`, junto a los servicios `app`, `db` y `web` (`127.0.0.1:8080`). | ✅ | Manual. |
 | OPE-03 | Ofrecer los comandos `export-public`, `create-partner`, `research-route`, `create-route-pages`, `research-website`, `cache-supabase-logos`, `migrate-logos-to-supabase`, `sync-local-catalog`, `prune-page-trash` y `prepare-shared-database`. | ✅ | Parcial: ver pruebas de cada módulo. |
 | OPE-04 | Respaldar y restaurar la base con `scripts/backup` y `scripts/restore` (`.ps1`/`.sh`) y preparar la publicación con `prepare-publish.ps1`. | 🟡 | Manual. |
-| OPE-05 | Ejecutar las pruebas con `docker compose exec -T -e AUTH_DB_CONNECTION=sqlite app php artisan test --compact`. | 🟡 | Solución provisoria; ver PEN-11. |
+| OPE-05 | Ejecutar las pruebas aisladas sin parámetros extra: cuentas y contenido en SQLite en memoria (o solo `clicktap_test` del PostgreSQL local), Supabase, GitHub, Cloudflare y la investigación sin destino real, peticiones HTTP sin simular rechazadas y configuración en caché rechazada. | ✅ | TestIsolationTest |
+| OPE-08 | Revertir las migraciones sin errores en SQLite y PostgreSQL: los índices se eliminan antes que su columna. | ✅ | StockPurchasesTest (revierte las migraciones tras cada prueba) |
 | OPE-06 | No cargar recursos del panel en el frontend público. | ✅ | AdminUiTest: public_frontend_does_not_load_admin_assets |
 | OPE-07 | Ejecutar integración continua automática. | ❌ | Ver PEN-12. |
 

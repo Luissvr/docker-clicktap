@@ -20,6 +20,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('paginas', function (Blueprint $table): void {
+            $table->dropUnique(['venta_id']);
             $table->dropColumn('venta_id');
         });
     }

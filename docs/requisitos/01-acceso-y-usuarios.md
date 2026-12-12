@@ -1,5 +1,5 @@
 # 01 — Acceso y usuarios
-Última revisión: 2026-11-09 · Estado: ✅ (sin roles)
+Última revisión: 2026-12-11 · Estado: ✅ (sin roles)
 
 ## Objetivo
 Controlar quién entra al panel de administración y mostrar el estado de las conexiones.
@@ -20,7 +20,7 @@ Administrador (usuario con `activo = true`), socio (alta por consola).
 
 ## Reglas de negocio
 - No hay roles: todo usuario activo ve y modifica todo. Los roles propietario/editor y solo lectura son un requisito futuro (PEN-02).
-- Las pruebas deben ejecutarse con `AUTH_DB_CONNECTION=sqlite` para no tocar Supabase.
+- Las pruebas fuerzan la conexión de cuentas a la base de pruebas (`tests/TestCase.php`) y no necesitan parámetros extra para no tocar Supabase (OPE-05).
 
 ## Limitaciones y pendientes
 Roles y propiedad (PEN-02); prueba automática del alta de socios.

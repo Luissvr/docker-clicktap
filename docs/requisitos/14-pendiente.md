@@ -1,5 +1,5 @@
 # 14 — Pendiente: lo que no existe o está a medias
-Última revisión: 2026-11-09
+Última revisión: 2026-12-11
 
 Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos y pruebas, y se borra de aquí.
 
@@ -15,7 +15,6 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-08 | Cola de publicación durable | Hoy en archivos, sin idempotencia ni soporte multi-instancia. | 05 |
 | PEN-09 | Refactor de `BusinessLedger` (~850 líneas) | Dividir en Inventario, Compras, Catálogo y Publicación. | 08 |
 | PEN-10 | Conciliación contable formal y reportes | Cobro de mantención mensual (`cobros`) sin uso. | 09 |
-| PEN-11 | Aislamiento de pruebas | Forzar `AUTH_DB_CONNECTION=sqlite` en `phpunit.xml`; hoy 136 pruebas fallan sin el parámetro y una mal configurada podría tocar Supabase. | 13 |
 | PEN-12 | Integración continua | No hay flujos de trabajo; `quality:pages` se ejecuta a mano. | 13 |
 | PEN-13 | Alojamiento siempre disponible y acceso móvil remoto | Cloudflare Tunnel + Access o nube. | 13 |
 | PEN-14 | Vista previa pública Astro de borradores | Sin ruta pública hoy. | 05 |

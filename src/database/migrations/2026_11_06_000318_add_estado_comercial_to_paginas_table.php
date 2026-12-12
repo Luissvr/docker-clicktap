@@ -28,6 +28,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('paginas', function (Blueprint $table): void {
+            $table->dropIndex(['estado_comercial']);
             $table->dropColumn('estado_comercial');
         });
     }

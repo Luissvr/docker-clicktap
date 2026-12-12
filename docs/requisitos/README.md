@@ -2,7 +2,7 @@
 
 Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numerados, reglas de negocio y las pruebas que los verifican. **Se actualiza en el mismo cambio que implementa la funcionalidad** (ver «Cómo mantenerla»).
 
-Última revisión general: 2026-11-09 (rama `brandon`). Origen: análisis del código, rutas, acciones de Filament y pruebas automáticas; complementa los casos de uso de la nota 09 del Second Brain.
+Última revisión general: 2026-12-11 (rama `produccion-vps`). Origen: análisis del código, rutas, acciones de Filament y pruebas automáticas; complementa los casos de uso de la nota 09 del Second Brain.
 
 ## Índice
 
