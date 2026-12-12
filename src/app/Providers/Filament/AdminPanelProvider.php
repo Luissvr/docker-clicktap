@@ -18,6 +18,7 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Assets\Theme;
 use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -53,8 +54,8 @@ class AdminPanelProvider extends PanelProvider
             ->collapsedSidebarWidth('72px')
             ->sidebarCollapsibleOnDesktop()
             ->collapsibleNavigationGroups(false)
-            ->font('Inter', url: asset('build/admin/fonts.css'), provider: LocalFontProvider::class)
-            ->theme(asset('build/admin/theme.css').'?v='.(file_exists(public_path('build/admin/theme.css')) ? filemtime(public_path('build/admin/theme.css')) : time()))
+            ->font('Inter', url: '/build/admin/fonts.css', provider: LocalFontProvider::class)
+            ->theme(Theme::make('clicktap-admin')->html(fn (): string => self::themeUrl()))
             ->colors([
                 'primary' => '#B6FF00',
             ])
@@ -112,5 +113,19 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * Dirección del tema calculada al dibujar la página, no al registrar el panel.
+     *
+     * El panel se registra antes de que TrustProxies lea X-Forwarded-Proto; si la dirección
+     * se calculara entonces, detrás de Cloudflare Tunnel saldría con http:// y el navegador
+     * bloquearía la hoja de estilos por contenido mixto.
+     */
+    private static function themeUrl(): string
+    {
+        $path = public_path('build/admin/theme.css');
+
+        return asset('build/admin/theme.css').'?v='.(file_exists($path) ? filemtime($path) : time());
     }
 }

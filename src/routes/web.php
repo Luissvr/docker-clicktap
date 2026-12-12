@@ -5,9 +5,7 @@ use App\Support\LogoCache;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/admin');
 
 Route::get('/preview/{pagina:slug}', function (Pagina $pagina) {
     return view('paginas.preview', ['pagina' => $pagina->load('enlaces')]);

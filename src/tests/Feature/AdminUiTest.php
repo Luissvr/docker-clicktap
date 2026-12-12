@@ -37,9 +37,9 @@ class AdminUiTest extends TestCase
         $this->actingAs($user)->get('/admin/ui?section=locales')->assertNotFound();
     }
 
-    public function test_public_frontend_does_not_load_admin_assets(): void
+    public function test_root_redirects_to_the_panel_without_a_public_frontend(): void
     {
-        $this->get('/')->assertDontSee('build/admin/');
+        $this->get('/')->assertRedirect('/admin')->assertDontSee('build/admin/');
     }
 
     public function test_sidebar_displays_flat_navigation_without_removed_screens(): void
