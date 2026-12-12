@@ -12,8 +12,9 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Botón "Conexión" del encabezado: resume el estado del publicador y de la
- * sincronización con Supabase, y abre el panel con la actividad de despliegues.
+ * Botón "Conexión" del encabezado: resume el estado del publicador y de la base de
+ * datos (sincronización con Supabase o base propia del servidor), y abre el panel con
+ * la actividad de despliegues.
  */
 class ConnectionStatus extends Component
 {
@@ -83,6 +84,7 @@ class ConnectionStatus extends Component
         $syncBusy = $syncRunning || ($sync !== null && $state->requested());
         $syncError = $sync !== null && ! $syncBusy && ! empty($sync['error']);
 
+        $databaseAvailable = true;
         try {
             $failedQuery = Pagina::query()->whereIn('publicacion_estado', ['fallida', 'retirada_fallida']);
             if (app(PageTrash::class)->available()) {
@@ -93,11 +95,12 @@ class ConnectionStatus extends Component
             // El indicador no debe romper el encabezado si el catálogo no responde.
             report($exception);
             $failedCount = 0;
+            $databaseAvailable = false;
         }
 
         $publishBusy = $queue['pendingCount'] > 0 || ! empty($queue['running']) || $queue['tracking'];
         $level = match (true) {
-            ! $queue['workerAvailable'] || $syncError || $failedCount > 0 => 'error',
+            ! $queue['workerAvailable'] || $syncError || $failedCount > 0 || ! $databaseAvailable => 'error',
             $publishBusy || $syncBusy => 'busy',
             default => 'ok',
         };
@@ -110,6 +113,7 @@ class ConnectionStatus extends Component
             'syncBusy' => $syncBusy,
             'syncError' => $syncError,
             'failedCount' => $failedCount,
+            'databaseAvailable' => $databaseAvailable,
             'level' => $level,
             'label' => match ($level) {
                 'error' => 'Requiere revisión',

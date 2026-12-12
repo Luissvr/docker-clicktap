@@ -21,9 +21,11 @@ Administrador; worker de sincronización (`clicktap:sync-local-catalog`, cada 20
 | CAT-09 | Permitir a un usuario activo pedir una sincronización sin ejecutarla dentro de la petición; negarla a invitados e inactivos. | ✅ | CatalogSyncStatusTest: active_user_can_request_sync_without_running_it_in_the_form_request, guest_and_inactive_users_cannot_request_sync |
 | CAT-10 | Sincronizar al arrancar el worker, atender la solicitud manual y anunciar el término a las listas. | ✅ | CatalogSyncStatusTest: worker_syncs_on_startup_and_consumes_manual_request, successful_sync_announces_completion_to_lists |
 | CAT-11 | Compartir clientes y locales entre socios registrando quién hizo cada cambio. | ✅ | SharedCatalogTest: partners_share_clients_and_locales_and_changes_record_the_actor |
+| CAT-12 | Funcionar con una sola base PostgreSQL (`CLICKTAP_LOCAL_CATALOG=false`, modo del VPS): leer y escribir en la misma base, sin `sync-worker`, mostrando «Base de datos» en lugar de Supabase en Conexión y en la actividad. | ✅ | OwnDatabaseModeTest; la suite completa corre en este modo |
 
 ## Reglas de negocio
-- Supabase escribe; la copia local solo lee. Las decisiones de stock nunca salen de la copia.
+- Mientras se use Supabase: Supabase escribe; la copia local solo lee. Las decisiones de stock nunca salen de la copia.
+- En el VPS la base del servidor es la única fuente de verdad: la copia local, la sincronización y el `sync-worker` quedan apagados (CAT-12).
 - Intervalo de sincronización: 1200 s (`sync_interval_seconds`).
 
 ## Limitaciones y pendientes

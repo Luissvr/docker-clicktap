@@ -12,14 +12,22 @@
             <p>Las líneas se mueven mientras hay una operación registrada. El envío y el despliegue son etapas distintas.</p>
         </div>
         <div class="ct-connection-flow">
-            <div class="ct-connection-node">
-                <span class="ct-connection-icon ct-connection-icon-supabase" aria-hidden="true"><img src="{{ asset('images/supabase-icon.svg') }}" alt="" width="23" height="24"></span>
-                <div><strong>Supabase</strong><p>{{ $syncError ? 'Error al actualizar la copia local' : ($syncActive ? 'Sincronizando catálogo' : (! empty($sync['completed_at']) ? 'Última copia local disponible' : 'Sin sincronización confirmada')) }}</p>
-                    @if (! empty($sync['completed_at']))<small>Última copia: {{ \Carbon\Carbon::createFromTimestamp($sync['completed_at'])->timezone('America/Santiago')->format('d/m/Y H:i') }}</small>@endif
+            @if ($syncEnabled)
+                <div class="ct-connection-node">
+                    <span class="ct-connection-icon ct-connection-icon-supabase" aria-hidden="true"><img src="{{ asset('images/supabase-icon.svg') }}" alt="" width="23" height="24"></span>
+                    <div><strong>Supabase</strong><p>{{ $syncError ? 'Error al actualizar la copia local' : ($syncActive ? 'Sincronizando catálogo' : (! empty($sync['completed_at']) ? 'Última copia local disponible' : 'Sin sincronización confirmada')) }}</p>
+                        @if (! empty($sync['completed_at']))<small>Última copia: {{ \Carbon\Carbon::createFromTimestamp($sync['completed_at'])->timezone('America/Santiago')->format('d/m/Y H:i') }}</small>@endif
+                    </div>
+                    @if ($supabaseUrl)<a href="{{ $supabaseUrl }}" target="_blank" rel="noopener noreferrer">Abrir servicio</a>@else<small>Enlace no configurado</small>@endif
                 </div>
-                @if ($supabaseUrl)<a href="{{ $supabaseUrl }}" target="_blank" rel="noopener noreferrer">Abrir servicio</a>@else<small>Enlace no configurado</small>@endif
-            </div>
-            <div @class(['ct-connection-link', 'is-active' => $syncActive && ! $syncError, 'is-error' => $syncError])><span>{{ $syncActive ? 'Guardando y replicando' : ($syncError ? 'Sincronización con error' : 'Guardado y réplica') }}</span></div>
+                <div @class(['ct-connection-link', 'is-active' => $syncActive && ! $syncError, 'is-error' => $syncError])><span>{{ $syncActive ? 'Guardando y replicando' : ($syncError ? 'Sincronización con error' : 'Guardado y réplica') }}</span></div>
+            @else
+                <div class="ct-connection-node">
+                    <span class="ct-connection-icon ct-connection-icon-database" aria-hidden="true"><x-heroicon-o-circle-stack class="h-6 w-6" /></span>
+                    <div><strong>Base de datos</strong><p>PostgreSQL del servidor, sin copias intermedias</p></div>
+                </div>
+                <div class="ct-connection-link"><span>Guardado directo</span></div>
+            @endif
             <div class="ct-connection-node ct-connection-node-server">
                 <span class="ct-connection-icon ct-connection-icon-server" aria-hidden="true"><x-heroicon-o-server-stack class="h-6 w-6" /></span>
                 <div><strong>Servidor ClickTap</strong><p>{{ $publishActive ? 'Procesando solicitud de publicación' : (! empty($publicationStatus['workerAvailable']) ? 'Publicador con señal reciente' : 'Publicador sin señal reciente') }}</p></div>

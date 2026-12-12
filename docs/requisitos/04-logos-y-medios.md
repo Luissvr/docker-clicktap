@@ -1,5 +1,5 @@
 # 04 — Logos y medios
-Última revisión: 2026-11-09 · Estado: ✅
+Última revisión: 2026-12-11 · Estado: ✅
 
 ## Objetivo
 Guardar el logo de cada página, derivar su paleta y servirlo de forma resistente aunque Supabase no responda.
@@ -20,9 +20,11 @@ Administrador; worker de sincronización.
 | LOG-08 | Calentar la caché con `clicktap:cache-supabase-logos` informando las imágenes ausentes sin borrar las ya cacheadas, y hacerlo tras cada sincronización exitosa. | ✅ | LogoCacheTest: warm_command_reports_missing_images_without_erasing_cached_ones, catalog_worker_warms_images_after_a_successful_sync |
 | LOG-09 | Migrar logos locales a Supabase verificando la copia y sin borrar el original ni reemplazar un archivo remoto distinto. | ✅ | SharedCatalogTest: logo_copy_is_verified_and_does_not_delete_local_original, logo_migration_refuses_to_replace_a_different_remote_file |
 | LOG-10 | Cargar el logo desde la investigación automática de un negocio. | ✅ | Ver INV-40 a INV-43 |
+| LOG-11 | Trasladar logos y menús de Supabase Storage al disco del servidor con `clicktap:migrate-media-from-supabase` (simulación por defecto, `--apply` para copiar): verificar cada copia por hash, no sobrescribir un archivo distinto, recuperar desde la caché local o la copia publicada si falta en Supabase, cambiar el disco de la página sin subir su revisión y negarse a correr con la copia local activa o con Supabase como destino. | ✅ | MediaMigrationFromSupabaseTest |
 
 ## Reglas de negocio
-- La copia local de un logo nunca se borra automáticamente al migrar.
+- La copia local de un logo nunca se borra automáticamente al migrar. Tampoco se borran los originales de Supabase al traerlos al servidor.
+- En el VPS los logos y menús viven en el disco `public` (`storage/app/public`, servido en `/storage`) y entran en el respaldo diario (DEP).
 - Formatos de imagen aceptados al importar de internet: JPG, PNG, WEBP y GIF de al menos 32 px.
 
 ## Limitaciones y pendientes

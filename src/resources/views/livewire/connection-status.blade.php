@@ -86,6 +86,14 @@
                                 <button type="button" wire:click="synchronize" wire:loading.attr="disabled" wire:target="synchronize" @disabled($snapshot['syncBusy']) class="ct-status-action">{{ $snapshot['syncBusy'] ? 'Sincronizando…' : 'Sincronizar' }}</button>
                             </div>
                         </li>
+                    @else
+                        <li>
+                            <span @class(['ct-status-dot', 'is-ok' => $snapshot['databaseAvailable'], 'is-error' => ! $snapshot['databaseAvailable']]) aria-hidden="true"></span>
+                            <div>
+                                <strong>{{ $snapshot['databaseAvailable'] ? 'Base de datos conectada' : 'Base de datos sin respuesta' }}</strong>
+                                <p>{{ $snapshot['databaseAvailable'] ? 'Los cambios se guardan directo en el servidor.' : 'No se pudo consultar la base del servidor. Reintenta en unos segundos.' }}</p>
+                            </div>
+                        </li>
                     @endif
                 </ul>
             </section>

@@ -799,7 +799,7 @@ nav.fi-sidebar-nav {
 .ct-connection-node a:focus-visible { outline:3px solid #375500; outline-offset:3px; }
 .ct-connection-node > small { flex:none; margin-top:0; padding:.3rem .65rem; border-radius:999px; background:#F1F4EC; font-weight:600; }
 .ct-connection-icon { display:grid; flex:none; place-items:center; width:2.75rem; height:2.75rem; border-radius:.8rem; background:#101010; color:#B6FF00; font-size:1.1rem; font-weight:800; box-shadow:inset 0 0 0 1px rgb(255 255 255 / .08); }
-.ct-connection-icon-supabase { background:#E6F8EF; color:#0B8051; box-shadow:inset 0 0 0 1px #CDEBDC; }
+.ct-connection-icon-supabase,.ct-connection-icon-database { background:#E6F8EF; color:#0B8051; box-shadow:inset 0 0 0 1px #CDEBDC; }
 .ct-connection-icon-cloudflare { background:#FFF1D9; color:#B45309; box-shadow:inset 0 0 0 1px #F5E0B8; }
 .ct-connection-icon-repo { background:#EDEFF2; color:#34382F; box-shadow:inset 0 0 0 1px #DCE0E6; }
 .ct-connection-link { position:relative; display:flex; align-items:center; height:2.5rem; padding-left:3.4rem; color:#6B7263; font-size:.7rem; font-weight:600; }

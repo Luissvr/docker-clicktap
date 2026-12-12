@@ -284,7 +284,7 @@ class Ventas extends Page implements HasForms
             $productId = $db->table('inventario_productos')->where('sku', 'TAR-GOOGLE')->value('id');
             if (! $productId) {
                 throw ValidationException::withMessages([
-                    'data.tarjeta_google' => 'La Tarjeta Google no está configurada en el inventario de Supabase.',
+                    'data.tarjeta_google' => 'La Tarjeta Google no está configurada en el inventario.',
                 ]);
             }
 

@@ -28,11 +28,13 @@ class PublicationActivity extends Component
             }
         }
 
-        $sync = CatalogConnection::enabled() ? app(CatalogSyncState::class)->status() : [];
+        $syncEnabled = CatalogConnection::enabled();
+        $sync = $syncEnabled ? app(CatalogSyncState::class)->status() : [];
         $latest = $activity[0] ?? null;
 
         return view('livewire.publication-activity', [
             'activity' => $activity,
+            'syncEnabled' => $syncEnabled,
             'sync' => $sync,
             'publicationStatus' => $status,
             'latestOperation' => $latest,

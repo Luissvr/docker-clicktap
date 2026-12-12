@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Actions\RejectSaleAction;
 use App\Filament\Pages\PublicacionesSitio;
-use App\Livewire\PublicationActivity;
 use App\Livewire\ConnectionStatus;
+use App\Livewire\PublicationActivity;
 use App\Models\AlbumPagina;
 use App\Models\Pagina;
 use App\Models\User;
@@ -461,6 +461,7 @@ class PublicacionesSitioTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['activo' => true]));
         config([
+            'clicktap.local_catalog' => true,
             'services.supabase.dashboard_url' => 'https://supabase.com/dashboard/project/example',
             'services.cloudflare.dashboard_url' => 'https://dash.cloudflare.com/example/pages/view/clicktap',
         ]);
