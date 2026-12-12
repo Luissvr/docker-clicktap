@@ -33,6 +33,7 @@ class PageTrashTest extends TestCase
             ->assertHasNoErrors()
             ->set('filter', 'trash')
             ->assertSee('En papelera')
+            ->call('openPage', $page->id)
             ->assertSee('Descargar respaldo');
 
         $this->assertFalse($page->fresh()->activo);

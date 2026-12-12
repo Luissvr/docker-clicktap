@@ -21,7 +21,8 @@ class BusinessLedger
     public function initializeCatalog(): void
     {
         $items = [
-            ['TAR-GOOGLE', 'Tarjeta Google', 'terminado', true],
+            ['TAR-GOOGLE', 'Tarjeta Google NFC', 'terminado', true],
+            ['TAR-GOOGLE-QR', 'Tarjeta Google NFC + QR', 'terminado', true],
             ['ACR-BASE', 'Acrílico sin NFC', 'insumo', false],
             ['NFC-CHIP', 'Chip NFC', 'insumo', true],
             ['ACR-PERSONALIZADO', 'Acrílico personalizado con NFC', 'terminado', true],
@@ -255,12 +256,13 @@ class BusinessLedger
             }
 
             $items = $this->connection()->table('venta_items')->where('venta_id', $saleId)->orderBy('id')->get();
-            $card = $this->sku('TAR-GOOGLE');
+            $saleable = $this->connection()->table('inventario_productos')
+                ->whereIn('sku', array_keys(FieldSaleService::PRODUCTS))->pluck('id')->all();
             if ((int) $items->sum('cantidad') !== (int) $sale->cantidad_tarjetas || $items->isEmpty()) {
-                $this->invalid('venta', 'Selecciona una cantidad válida de tarjetas Google.');
+                $this->invalid('venta', 'Elige al menos un producto con una cantidad válida.');
             }
-            if ($items->contains(fn (object $item): bool => $item->producto_id !== $card->id || (int) $item->cantidad < 1)) {
-                $this->invalid('venta', 'Esta venta solo admite tarjetas Google.');
+            if ($items->contains(fn (object $item): bool => ! in_array($item->producto_id, $saleable, true) || (int) $item->cantidad < 1)) {
+                $this->invalid('venta', 'Esta venta solo admite tarjetas Google y acrílicos personalizados.');
             }
             if ((int) $items->sum(fn (object $item): int => (int) $item->cantidad * (int) $item->precio_unitario_clp) !== (int) $sale->precio_recibido_clp) {
                 $this->invalid('venta', 'El total recibido no coincide con el detalle de la venta.');

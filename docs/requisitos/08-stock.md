@@ -1,5 +1,5 @@
 # 08 — Stock de tarjetas
-Última revisión: 2026-12-11 · Estado: ✅
+Última revisión: 2026-12-12 · Estado: ✅
 
 ## Objetivo
 Controlar productos, compras, pedidos/reservas, chips apartados y producción de acrílicos, con costos y stock siempre trazables.

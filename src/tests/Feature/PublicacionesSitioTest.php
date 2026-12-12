@@ -153,7 +153,9 @@ class PublicacionesSitioTest extends TestCase
         $page = Pagina::factory()->create();
 
         Livewire::test(PublicacionesSitio::class)
-            ->assertSee('Marcar vendida')
+            ->assertDontSee('Registrar venta')
+            ->call('openPage', $page->id)
+            ->assertSee('Registrar venta')
             ->call('startSaleForPage', $page->id)
             ->assertRedirect();
         Livewire::test(PublicacionesSitio::class)
@@ -624,5 +626,95 @@ class PublicacionesSitioTest extends TestCase
             ->set('search', 'x')->set('perPage', 50)->set('sort', 'name_asc')->set('filter', 'sold')
             ->call('clearFilters')
             ->assertSet('search', '')->assertSet('perPage', 25)->assertSet('sort', 'recently_updated')->assertSet('filter', 'all');
+    }
+
+    public function test_all_chip_returns_to_every_page_and_clears_the_selection(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        $page = Pagina::factory()->create(['nombre_publico' => 'Página de prueba', 'estado_comercial' => 'vendida']);
+
+        Pagina::factory()->create(['estado_comercial' => 'por_vender']);
+
+        Livewire::test(PublicacionesSitio::class)
+            ->assertViewHas('counts', fn (array $counts): bool => $counts['all'] === 2 && $counts['sold'] === 1)
+            ->call('toggleFilter', 'sold')->assertSet('filter', 'sold')
+            ->set('selectedPages', [$page->id])
+            ->call('toggleFilter', 'all')
+            ->assertSet('filter', 'all')
+            ->assertSet('selectedPages', [])
+            ->call('toggleFilter', 'all')
+            ->assertSet('filter', 'all');
+    }
+
+    public function test_selection_bar_is_hidden_until_pages_are_selected(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        $page = Pagina::factory()->create(['publicacion_estado' => 'sin_publicar']);
+
+        $hiddenBar = 'class="ct-sel-dock"';
+        $html = Livewire::test(PublicacionesSitio::class)->html();
+        $bar = substr($html, strpos($html, $hiddenBar), 500);
+        $this->assertStringContainsString('style="display:none"', $bar);
+
+        $html = Livewire::test(PublicacionesSitio::class)->set('selectedPages', [$page->id])->html();
+        $bar = substr($html, strpos($html, $hiddenBar), 500);
+        $this->assertStringNotContainsString('style="display:none"', $bar);
+    }
+
+    public function test_clicking_a_card_opens_its_detail_with_the_commercial_track_and_actions(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        $first = Pagina::factory()->create(['nombre_publico' => 'Primera', 'publicacion_estado' => 'publicada', 'publicacion_commit' => 'abc', 'publicada_en' => now()->subDay(), 'updated_at' => now()->subMinute()]);
+        $second = Pagina::factory()->create(['nombre_publico' => 'Segunda', 'publicacion_estado' => 'publicada', 'publicacion_commit' => 'def', 'publicada_en' => now()->subDay(), 'updated_at' => now()->subMinutes(2)]);
+
+        Livewire::test(PublicacionesSitio::class)
+            ->assertDontSee('ct-detail-backdrop')
+            ->call('openPage', $first->id)
+            ->assertSet('openPageId', $first->id)
+            ->assertSee('ct-detail-backdrop')
+            ->assertSee('aria-label="Estado comercial"', false)
+            ->assertSee('Registrar venta')
+            ->assertSee('Rechazar')
+            ->assertViewHas('detailNextId', $second->id)
+            ->assertViewHas('detailPrevId', null)
+            ->call('closePage')
+            ->assertSet('openPageId', '')
+            ->assertDontSee('ct-detail-backdrop');
+    }
+
+    public function test_a_draft_is_put_on_sale_from_its_detail(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        $draft = Pagina::factory()->create(['publicacion_estado' => 'sin_publicar', 'publicacion_commit' => null, 'publicada_en' => null, 'activo' => false]);
+
+        Livewire::test(PublicacionesSitio::class)
+            ->call('openPage', $draft->id)
+            ->assertSee('Poner a la venta')
+            ->call('publishDraft', $draft->id)
+            ->assertHasNoErrors();
+
+        $this->assertTrue($draft->fresh()->activo);
+        $this->assertSame(1, app(PublicationQueue::class)->status()['pendingCount']);
+    }
+
+    public function test_an_album_can_be_created_from_the_selector_and_pages_removed_from_the_detail(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        $page = Pagina::factory()->create(['nombre_publico' => 'Panini Point']);
+
+        $component = Livewire::test(PublicacionesSitio::class)
+            ->call('createAlbumFromSelector', '  Ruta norte  ')
+            ->assertHasNoErrors();
+        $album = AlbumPagina::query()->where('nombre', 'Ruta norte')->firstOrFail();
+        $component->assertSet('targetAlbum', $album->id)
+            ->set('selectedPages', [$page->id])
+            ->call('addSelectedToAlbum')
+            ->call('openPage', $page->id)
+            ->assertSee('Quitar del álbum Ruta norte')
+            ->call('removePageFromAlbum', $page->id, $album->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame(0, $album->paginas()->count());
+        Livewire::test(PublicacionesSitio::class)->call('createAlbumFromSelector', '   ')->assertHasErrors('targetAlbum');
     }
 }

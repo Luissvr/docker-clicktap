@@ -32,19 +32,12 @@
                 @endif
             </section>
 
-            <div @if ($isDraft) x-data="{
-                google: $wire.entangle('data.tarjeta_google'),
-                modo: $wire.entangle('data.forma_cobro'),
-                cantidad: $wire.entangle('data.cantidad_personalizada'),
-                totalPersonalizado: $wire.entangle('data.precio_recibido_clp'),
-                get unidades() { return !this.google ? 0 : this.modo === 'una' ? 1 : this.modo === 'dos' ? 2 : (Number(this.cantidad) || 0) },
-                get total() { return !this.google ? 0 : this.modo === 'una' ? 15000 : this.modo === 'dos' ? 20000 : (Number(this.totalPersonalizado) || 0) },
-                format(value) { return new Intl.NumberFormat('es-CL').format(value) }
-            }" @endif class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)]">
+            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)]">
                 <div class="rounded-xl border border-ct-line bg-white p-4 sm:p-6">
                     <h3 class="mb-4 text-base font-semibold text-ct-ink">Datos de la venta</h3>
                     @if ($isDraft)
-                        {{ $this->form }}
+                        @include('filament.pages.partials.venta-productos', ['catalog' => $saleCatalog, 'model' => 'saleLines'])
+                        <div class="mt-4">{{ $this->form }}</div>
                     @else
                         <p class="text-sm text-ct-muted">{{ $sale->estado === 'confirmada' || $sale->estado === 'cancelacion_pendiente' ? 'El stock de esta venta ya fue descontado. Una devolución física y un reembolso requieren registros separados.' : 'El cliente no continuó con esta venta. Se conserva su historial.' }}</p>
                         <p class="mt-2 text-sm text-ct-muted">Cliente: {{ $sale->cliente_nombre ?: 'Sin nombre' }}</p>
@@ -57,14 +50,15 @@
                 <aside class="space-y-4">
                     <section class="rounded-xl border border-ct-line bg-white p-4 sm:p-6">
                         <h3 class="font-semibold text-ct-ink">Resumen</h3>
+                        @forelse ($saleSummary as $line)
+                            <p class="mt-2 flex justify-between gap-3 text-sm text-ct-muted"><span>{{ $line['cantidad'] }} × {{ $line['nombre'] }}</span><span>${{ number_format($line['subtotal'], 0, ',', '.') }}</span></p>
+                        @empty
+                            <p class="mt-2 text-sm text-ct-muted">Sin productos guardados.</p>
+                        @endforelse
+                        <p class="mt-2 text-xl font-semibold text-ct-ink">${{ number_format(array_sum(array_column($saleSummary, 'subtotal')), 0, ',', '.') }} CLP</p>
                         @if ($isDraft)
-                            <p class="mt-2 text-sm text-ct-muted">Tarjeta Google · <span x-text="unidades"></span> <span x-text="unidades === 1 ? 'unidad' : 'unidades'"></span></p>
-                            <p class="mt-1 text-xl font-semibold text-ct-ink">$<span x-text="format(total)"></span> CLP</p>
-                        @else
-                            <p class="mt-2 text-sm text-ct-muted">Tarjeta Google · {{ (int) $sale->cantidad_tarjetas }} {{ (int) $sale->cantidad_tarjetas === 1 ? 'unidad' : 'unidades' }}</p>
-                            <p class="mt-1 text-xl font-semibold text-ct-ink">${{ number_format($sale->total_clp, 0, ',', '.') }} CLP</p>
+                            <p class="mt-2 text-xs text-ct-muted">Lo guardado en el borrador. Guarda para actualizarlo.</p>
                         @endif
-                        <p class="mt-2 text-xs text-ct-muted">Total recibido por la cantidad seleccionada.</p>
                     </section>
                 </aside>
             </div>

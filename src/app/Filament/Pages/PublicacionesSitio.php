@@ -9,6 +9,7 @@ use App\Models\Pagina;
 use App\Support\BusinessLedger;
 use App\Support\CatalogConnection;
 use App\Support\CatalogSyncState;
+use App\Support\FieldSaleService;
 use App\Support\PageSaleSnapshot;
 use App\Support\PageTrash;
 use App\Support\PublicationQueue;
@@ -73,7 +74,17 @@ class PublicacionesSitio extends Page
 
     public string $targetAlbum = '';
 
+    #[Url(as: 'pagina', except: '')]
+    public string $openPageId = '';
+
     public string $editingAlbumId = '';
+
+    /** @var array<string, array{modo: string, cantidad: int, total: int}> */
+    public array $saleLines = [];
+
+    public string $saleClient = '';
+
+    public string $saleLocal = '';
 
     public string $editingAlbumName = '';
 
@@ -133,6 +144,105 @@ class PublicacionesSitio extends Page
         Notification::make()->success()->title('Álbum creado')->send();
     }
 
+    /**
+     * Crea un álbum desde el selector de la barra de selección y devuelve su id para dejarlo elegido.
+     */
+    public function createAlbumFromSelector(string $name): string
+    {
+        abort_unless(auth()->user()?->activo && Schema::connection(CatalogConnection::enabled() ? 'supabase' : config('database.default'))->hasTable('albumes_paginas'), 503);
+        $name = trim($name);
+        if ($name === '' || mb_strlen($name) > 120) {
+            throw ValidationException::withMessages(['targetAlbum' => 'El nombre del álbum debe tener entre 1 y 120 caracteres.']);
+        }
+        $album = CatalogConnection::transaction(fn (): AlbumPagina => AlbumPagina::create(['nombre' => $name]));
+        $this->targetAlbum = $album->id;
+        Notification::make()->success()->title('Álbum «'.$name.'» creado')->send();
+
+        return $album->id;
+    }
+
+    public function openPage(string $pageId): void
+    {
+        abort_unless(auth()->user()?->activo, 403);
+        abort_unless(Pagina::query()->whereKey($pageId)->exists(), 404);
+        $this->openPageId = $pageId;
+        $this->loadSaleForm();
+    }
+
+    public function closePage(): void
+    {
+        $this->openPageId = '';
+        $this->resetErrorBag();
+    }
+
+    /**
+     * Guarda la venta de la página abierta como borrador, sin descontar stock.
+     */
+    public function saveSaleDraft(): void
+    {
+        abort_unless(auth()->user()?->activo, 403);
+        $sales = app(FieldSaleService::class);
+        $sales->saveDraft($sales->draftForPage($this->openPageId), $this->saleLines, $this->saleClient, $this->saleLocal);
+
+        Notification::make()->success()->title('Borrador de venta guardado')->send();
+    }
+
+    /**
+     * Confirma la venta de la página abierta: descuenta stock y la marca Vendida.
+     */
+    public function confirmPageSale(): void
+    {
+        abort_unless(auth()->user()?->activo, 403);
+        $this->resetErrorBag();
+        $sales = app(FieldSaleService::class);
+        $sales->resolve($this->saleLines, 'saleLines');
+        $saleId = $sales->draftForPage($this->openPageId);
+        try {
+            $sales->confirm($saleId, $this->saleLines, $this->saleClient, $this->saleLocal);
+        } catch (ValidationException $exception) {
+            $errors = $exception->errors();
+            if (isset($errors['venta']) || isset($errors['cantidad']) || isset($errors['producto_id'])) {
+                throw ValidationException::withMessages(['saleLines' => collect($errors)->flatten()->first()]);
+            }
+
+            throw $exception;
+        }
+
+        Notification::make()->success()->title('Venta confirmada')->body('Se descontó el stock y la página quedó Vendida.')->send();
+    }
+
+    private function loadSaleForm(): void
+    {
+        $this->resetErrorBag();
+        $page = $this->openPageId !== '' ? Pagina::query()->with('local')->find($this->openPageId) : null;
+        if (! $page || $page->estado_comercial !== 'por_vender') {
+            $this->saleLines = [];
+
+            return;
+        }
+
+        $sales = app(FieldSaleService::class);
+        try {
+            $sale = $page->venta_id ? app(BusinessLedger::class)->connection()->table('ventas')->where('id', $page->venta_id)->first() : null;
+            $this->saleLines = $sales->linesFor($sale?->estado === 'borrador' ? $sale->id : null);
+        } catch (\Throwable $exception) {
+            report($exception);
+            $sale = null;
+            $this->saleLines = $sales->emptyLines();
+        }
+        $this->saleClient = (string) ($sale->cliente_nombre ?? '');
+        $this->saleLocal = (string) ($sale->local_nombre ?? '') ?: (string) ($page->local?->nombre_interno ?: $page->nombre_publico);
+    }
+
+    /**
+     * Pone a la venta un borrador nunca publicado desde el detalle de la página.
+     */
+    public function publishDraft(string $pageId): void
+    {
+        $this->selectedPages = [$pageId];
+        $this->publishSelectedDrafts();
+    }
+
     public function addSelectedToAlbum(): void
     {
         abort_unless(auth()->user()?->activo, 403);
@@ -162,10 +272,11 @@ class PublicacionesSitio extends Page
         Notification::make()->success()->title('Álbum eliminado; páginas conservadas')->send();
     }
 
-    public function removePageFromAlbum(string $pageId): void
+    public function removePageFromAlbum(string $pageId, ?string $albumId = null): void
     {
-        abort_unless(auth()->user()?->activo && $this->albumFilter !== '', 403);
-        $album = AlbumPagina::findOrFail($this->albumFilter);
+        $albumId ??= $this->albumFilter;
+        abort_unless(auth()->user()?->activo && $albumId !== '', 403);
+        $album = AlbumPagina::findOrFail($albumId);
         CatalogConnection::transaction(function () use ($album, $pageId): AlbumPagina {
             $album->paginas()->detach($pageId);
 
@@ -186,6 +297,9 @@ class PublicacionesSitio extends Page
         $search = request()->query('search');
         if (is_string($search)) {
             $this->search = Str::limit(trim($search), 100, '');
+        }
+        if ($this->openPageId !== '') {
+            $this->loadSaleForm();
         }
     }
 
@@ -234,11 +348,11 @@ class PublicacionesSitio extends Page
 
     public function toggleFilter(string $filter): void
     {
-        abort_unless(in_array($filter, ['for_sale', 'sold', 'rejected', 'trash'], true), 422);
+        abort_unless(in_array($filter, ['all', 'for_sale', 'sold', 'rejected', 'trash'], true), 422);
         if ($filter === 'trash') {
             abort_unless(app(PageTrash::class)->available(), 503);
         }
-        $this->filter = $this->filter === $filter ? 'all' : $filter;
+        $this->filter = $this->filter === $filter || $filter === 'all' ? 'all' : $filter;
         $this->selectedPages = [];
         $this->resetPage();
     }
@@ -298,13 +412,25 @@ class PublicacionesSitio extends Page
                     default => 'borrador',
                 },
             ]]);
-        $pageStatuses = $queue->pageStatuses($ids);
+        $detail = $this->openPageId !== ''
+            ? Pagina::query()->with(['local', ...($albumsAvailable ? ['albumes'] : [])])->find($this->openPageId)
+            : null;
+        $pageStatuses = $queue->pageStatuses(array_values(array_unique([...$ids, ...($detail ? [$detail->id] : [])])));
+        $position = $detail ? array_search($detail->id, $ids, true) : false;
         $coverUrls = [];
         foreach ($pages as $page) {
             $coverUrls[$page->id] = $trash->coverUrl($page);
         }
 
         return [
+            'detail' => $detail,
+            ...$this->detailSaleData($detail),
+            'detailCover' => $detail ? $trash->coverUrl($detail) : null,
+            'detailIsDraft' => $detail && $trash->isUnpublishedDraft($detail),
+            'detailCanLeaveTrash' => $detail && $detail->papelera_en !== null && $trash->canLeaveTrash($detail),
+            'detailPrevId' => $position !== false && $position > 0 ? $ids[$position - 1] : null,
+            'detailNextId' => $position !== false && $position < count($ids) - 1 ? $ids[$position + 1] : null,
+            'technicalStatus' => fn (?string $state): string => self::technicalStatus($state),
             'pages' => $pages,
             'sales' => $sales,
             'pageStatuses' => $pageStatuses,
@@ -319,6 +445,7 @@ class PublicacionesSitio extends Page
             'draftsInTrash' => $trashAvailable ? $this->neverPublishedQuery()->whereNotNull('papelera_en')->count() : 0,
             'pageEditUrl' => fn (Pagina $page): string => PaginaResource::getUrl('edit', ['record' => $page]),
             'counts' => [
+                'all' => $scopedPages(Pagina::query())->when($trashAvailable, fn (Builder $query): Builder => $query->whereNull('papelera_en'))->count(),
                 'sold' => $scopedPages(Pagina::query())->when($trashAvailable, fn (Builder $query): Builder => $query->whereNull('papelera_en'))->where('estado_comercial', 'vendida')->count(),
                 'for_sale' => $scopedPages(Pagina::query())->when($trashAvailable, fn (Builder $query): Builder => $query->whereNull('papelera_en'))->where('estado_comercial', 'por_vender')->count(),
                 'rejected' => $scopedPages(Pagina::query())->when($trashAvailable, fn (Builder $query): Builder => $query->whereNull('papelera_en'))->where('estado_comercial', 'rechazada')->count(),
@@ -338,32 +465,34 @@ class PublicacionesSitio extends Page
     public function startSaleForPage(string $pageId): void
     {
         abort_unless(auth()->user()?->activo, 403);
-        $database = app(BusinessLedger::class)->connection();
-        $saleId = $database->transaction(function () use ($database, $pageId): string {
-            $page = $database->table('paginas')->where('id', $pageId)->lockForUpdate()->first();
-            abort_unless($page && $page->estado_comercial === 'por_vender' && $page->papelera_en === null, 409);
-            $existing = $database->table('ventas')->where('pagina_id', $pageId)->first();
-            if ($existing) {
-                abort_unless($existing->estado === 'borrador', 409);
-                if ($page->venta_id !== $existing->id) {
-                    $database->table('paginas')->where('id', $pageId)->update(['venta_id' => $existing->id]);
-                }
-
-                return $existing->id;
-            }
-            $id = (string) Str::uuid();
-            $database->table('ventas')->insert([
-                'id' => $id, 'estado' => 'borrador', 'pagina_id' => $pageId,
-                'registrado_por' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $database->table('paginas')->where('id', $pageId)->update(['venta_id' => $id]);
-
-            return $id;
-        }, 3);
-        app(PageSaleSnapshot::class)->invalidate($database);
-        $page = CatalogConnection::remoteReads(fn (): Pagina => Pagina::findOrFail($pageId));
-        CatalogConnection::refreshAfterWrite($page);
+        $saleId = app(FieldSaleService::class)->draftForPage($pageId);
         $this->redirect(Ventas::getUrl(['venta' => $saleId]), navigate: true);
+    }
+
+    /**
+     * Catálogo de venta y lo ya vendido de la página abierta.
+     *
+     * @return array{saleCatalog: ?array, saleSummary: list<array{nombre: string, cantidad: int, subtotal: int}>}
+     */
+    private function detailSaleData(?Pagina $detail): array
+    {
+        $data = ['saleCatalog' => null, 'saleSummary' => []];
+        if (! $detail || $detail->papelera_en !== null) {
+            return $data;
+        }
+        try {
+            $sales = app(FieldSaleService::class);
+            if ($detail->estado_comercial === 'por_vender') {
+                $data['saleCatalog'] = $sales->catalog();
+            }
+            if ($detail->venta_id) {
+                $data['saleSummary'] = $sales->summary($detail->venta_id);
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        return $data;
     }
 
     public function unpublishPage(string $pageId): void
@@ -608,6 +737,26 @@ class PublicacionesSitio extends Page
         }
         $this->selectedPages = [];
         Notification::make()->success()->title($ids->count().' borradores eliminados de la papelera')->send();
+    }
+
+    /**
+     * Texto corto del estado técnico de publicación, igual en la tarjeta y en el detalle.
+     */
+    public static function technicalStatus(?string $state): string
+    {
+        return match ($state) {
+            'publicada' => 'En línea y verificado',
+            'retirada' => 'Retirada comprobada',
+            'enviada' => 'Enviado; despliegue sin verificar',
+            'retirada_pendiente' => 'Retirada pendiente; puede seguir visible',
+            'retirando' => 'Retirada en proceso; puede seguir visible',
+            'retirada_enviada' => 'Retirada enviada; acceso sin verificar',
+            'retirada_fallida' => 'Retirada fallida; puede seguir visible',
+            'fallida' => 'Publicación fallida',
+            'publicando' => 'Enviando al repositorio',
+            'legado' => 'Versión heredada',
+            default => 'Sin publicación verificada',
+        };
     }
 
     private function guardBulkAction(): void

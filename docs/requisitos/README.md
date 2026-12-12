@@ -14,7 +14,7 @@ Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numera
 | [04-logos-y-medios.md](04-logos-y-medios.md) | LOG | Logos, paleta y caché local | ✅ |
 | [05-publicacion.md](05-publicacion.md) | PUB | Publicación, retiro y seguimiento (GitHub + Cloudflare) | ✅ / 🟡 sin verificar en real |
 | [06-albumes.md](06-albumes.md) | ALB | Álbumes de páginas | ✅ / 🟡 sincronización |
-| [07-ventas.md](07-ventas.md) | VEN | Ventas de tarjeta Google | ✅ |
+| [07-ventas.md](07-ventas.md) | VEN | Ventas en terreno: tarjetas Google NFC / NFC + QR y acrílico | ✅ |
 | [08-stock.md](08-stock.md) | STK | Stock, compras, pedidos y acrílicos | ✅ |
 | [09-contabilidad.md](09-contabilidad.md) | CON | Documentos tributarios, libros, IVA y F29, caja | ✅ / 🟡 |
 | [10-catalogo-y-sincronizacion.md](10-catalogo-y-sincronizacion.md) | CAT | Doble origen de datos y sincronización | ✅ |
@@ -23,6 +23,7 @@ Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numera
 | [13-operacion.md](13-operacion.md) | OPE | Comandos, respaldos, procesos en segundo plano | ✅ |
 | [14-pendiente.md](14-pendiente.md) | PEN | Lo que no existe o está a medias | ❌ |
 | [15-produccion-y-despliegue.md](15-produccion-y-despliegue.md) | DEP | Seguridad, imagen de producción, VPS, migración desde Supabase y respaldos | 🟡 preparado, VPS sin contratar |
+| [16-interfaz-del-panel.md](16-interfaz-del-panel.md) | UI | Controles comunes del panel (selector único) | ✅ / 🟡 teclado |
 
 ## Convenciones
 

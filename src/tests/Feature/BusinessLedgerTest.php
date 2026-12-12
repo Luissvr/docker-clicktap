@@ -76,7 +76,7 @@ class BusinessLedgerTest extends TestCase
         $ledger = app(BusinessLedger::class);
         $ledger->initializeCatalog();
         $ledger->initializeCatalog();
-        $this->assertDatabaseCount('inventario_productos', 4);
+        $this->assertDatabaseCount('inventario_productos', 5);
 
         $base = DB::table('inventario_productos')->where('sku', 'ACR-BASE')->value('id');
         $chip = DB::table('inventario_productos')->where('sku', 'NFC-CHIP')->value('id');
