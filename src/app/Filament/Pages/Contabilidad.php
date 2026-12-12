@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\Contabilidad as ContabilidadCluster;
 use App\Support\BusinessLedger;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -10,17 +11,24 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Pages\SubNavigationPosition;
 use Illuminate\Support\Str;
 
 class Contabilidad extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static ?string $navigationLabel = 'Contabilidad';
+    protected static ?string $cluster = ContabilidadCluster::class;
 
-    protected static ?string $title = 'Contabilidad';
+    protected static ?string $slug = 'caja';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?string $navigationLabel = 'Caja y márgenes';
+
+    protected static ?string $title = 'Caja y márgenes';
+
+    protected static ?int $navigationSort = 90;
+
+    protected static SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
 
     protected static string $view = 'filament.pages.contabilidad';
 

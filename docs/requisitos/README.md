@@ -2,7 +2,7 @@
 
 Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numerados, reglas de negocio y las pruebas que los verifican. **Se actualiza en el mismo cambio que implementa la funcionalidad** (ver «Cómo mantenerla»).
 
-Última revisión general: 2026-12-11 (rama `produccion-vps`). Origen: análisis del código, rutas, acciones de Filament y pruebas automáticas; complementa los casos de uso de la nota 09 del Second Brain.
+Última revisión general: 2026-12-12 (rama `produccion-vps`). Origen: análisis del código, rutas, acciones de Filament y pruebas automáticas; complementa los casos de uso de la nota 09 del Second Brain.
 
 ## Índice
 
@@ -16,7 +16,7 @@ Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numera
 | [06-albumes.md](06-albumes.md) | ALB | Álbumes de páginas | ✅ / 🟡 sincronización |
 | [07-ventas.md](07-ventas.md) | VEN | Ventas de tarjeta Google | ✅ |
 | [08-stock.md](08-stock.md) | STK | Stock, compras, pedidos y acrílicos | ✅ |
-| [09-contabilidad.md](09-contabilidad.md) | CON | Caja, cobros y finanzas | ✅ |
+| [09-contabilidad.md](09-contabilidad.md) | CON | Documentos tributarios, libros, IVA y F29, caja | ✅ / 🟡 |
 | [10-catalogo-y-sincronizacion.md](10-catalogo-y-sincronizacion.md) | CAT | Doble origen de datos y sincronización | ✅ |
 | [11-prospeccion-de-rutas.md](11-prospeccion-de-rutas.md) | RUT | Prospección de rutas desde Google Maps | ✅ |
 | [12-investigacion-de-negocios.md](12-investigacion-de-negocios.md) | INV | Investigación automática de un negocio por nombre | ✅ / 🟡 |

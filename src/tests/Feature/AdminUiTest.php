@@ -22,7 +22,8 @@ class AdminUiTest extends TestCase
         $this->actingAs($user)->get('/admin')
             ->assertOk()
             ->assertSee('fi-sidebar', false)
-            ->assertSee('clicktap-logo-transparent.png', false)
+            ->assertSee('ct-wordmark', false)
+            ->assertSee('aria-label="ClickTap"', false)
             ->assertSee('Bienvenido a ClickTap')
             ->assertSee('/admin/paginas', false)
             ->assertSee('/admin/local-negocios', false)
@@ -50,8 +51,8 @@ class AdminUiTest extends TestCase
 
         $response->assertOk()
             ->assertSee('fi-sidebar', false)
-            ->assertSee('clicktap-logo-transparent.png', false)
-            ->assertSee('clicktap-waves.png', false)
+            ->assertSee('ct-wordmark', false)
+            ->assertSee('ctSidebarMotion', false)
             ->assertSee('Contraer menú')
             ->assertSee('ct-sidebar-toggle', false)
             ->assertSee('Resumen')
@@ -86,19 +87,24 @@ class AdminUiTest extends TestCase
             ->assertSee('fi-sidebar', false)
             ->assertSee('Stock de tarjetas');
 
-        $this->actingAs($user)->get('/admin/contabilidad')
+        $this->actingAs($user)->get('/admin/contabilidad')->assertRedirect('/admin/contabilidad/resumen');
+
+        $this->actingAs($user)->followingRedirects()->get('/admin/contabilidad')
             ->assertOk()
             ->assertSee('fi-sidebar', false)
-            ->assertSee('Contabilidad');
+            ->assertSee('IVA y F29')
+            ->assertSee('Caja y márgenes');
     }
 
-    public function test_theme_css_contains_sidebar_black_background_and_multiline_rules(): void
+    public function test_theme_css_uses_the_clicktap_celeste_palette_and_sidebar_rules(): void
     {
         $themeCss = file_get_contents(public_path('build/admin/theme.css'));
 
-        $this->assertStringContainsString('#101010', $themeCss);
+        $this->assertStringContainsString('--ct-blue:#1559ee', $themeCss);
+        $this->assertStringContainsString('--ct-celeste:#edf2fb', $themeCss);
         $this->assertStringContainsString('fi-sidebar', $themeCss);
         $this->assertStringContainsString('fi-sidebar-item-label', $themeCss);
-        $this->assertStringContainsString('#b6ff00', $themeCss);
+        $this->assertStringContainsString('ct-nav-indicator', $themeCss);
+        $this->assertStringNotContainsString('#b6ff00', $themeCss);
     }
 }

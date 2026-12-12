@@ -1,5 +1,5 @@
 # 07 — Ventas de tarjeta Google
-Última revisión: 2026-11-09 · Estado: ✅
+Última revisión: 2026-12-12 · Estado: ✅
 
 ## Objetivo
 Registrar la venta en terreno de la tarjeta Google, descontar stock y marcar la página como vendida.
@@ -17,7 +17,8 @@ Administrador.
 | VEN-05 | Eliminar solo borradores y liberar la página vinculada. | 🟡 | Manual. |
 | VEN-06 | «Cliente no continúa»: un borrador pasa a rechazada conservando su historial y encolando el retiro, sin cambiar stock. | ✅ | SaleRejectionTest: rejecting_a_draft_preserves_its_history_and_queues_removal_without_stock_changes |
 | VEN-07 | En una venta confirmada, pasar a «cancelación pendiente» y exigir resolución financiera y física por separado (no revierte stock automáticamente). | ✅ | SaleRejectionTest: a_confirmed_sale_requires_separate_financial_and_physical_resolution |
-| VEN-08 | Listar las ventas con los borradores primero, el total y la página vinculada. | 🟡 | Manual. |
+| VEN-08 | Listar las ventas como filas agrupadas en «En preparación» y «Cerradas», con estado, cliente, fecha y total. | 🟡 | Manual (revisado a 1440, 390 y 320 px el 2026-12-12). |
+| VEN-09 | Mostrar en cada venta confirmada su documento tributario vigente o el atajo «Registrar boleta», que abre el formulario contable precargado (CON-16). | 🟡 | PanelContableTest: a_sale_can_be_turned_into_a_receipt (formulario); la columna de la lista, manual. |
 
 ## Reglas de negocio
 - Toda operación de stock lleva clave de idempotencia.

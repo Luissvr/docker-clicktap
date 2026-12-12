@@ -16,9 +16,11 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Assets\Theme;
+use Filament\Support\Colors\Color;
 use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -31,6 +33,25 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Azul de clicktap.app como tono 600 (el que Filament usa en botones y enlaces).
+     *
+     * @var array<int, string>
+     */
+    public const BRAND_BLUE = [
+        50 => '238, 243, 254',
+        100 => '220, 231, 253',
+        200 => '191, 210, 250',
+        300 => '147, 179, 246',
+        400 => '95, 141, 242',
+        500 => '53, 112, 240',
+        600 => '21, 89, 238',
+        700 => '15, 74, 209',
+        800 => '11, 61, 176',
+        900 => '12, 51, 138',
+        950 => '10, 33, 84',
+    ];
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -38,10 +59,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('ClickTap')
-            ->brandLogo(fn () => auth()->check()
-                ? view('filament.components.brand-logo')
-                : asset('images/clicktap-horizontal.png'))
-            ->brandLogoHeight('34px')
+            ->brandLogo(fn () => view('filament.components.brand-logo'))
+            ->brandLogoHeight('auto')
             ->login()
             ->spa()
             ->databaseTransactions()
@@ -57,9 +76,15 @@ class AdminPanelProvider extends PanelProvider
             ->font('Inter', url: '/build/admin/fonts.css', provider: LocalFontProvider::class)
             ->theme(Theme::make('clicktap-admin')->html(fn (): string => self::themeUrl()))
             ->colors([
-                'primary' => '#B6FF00',
+                'primary' => self::BRAND_BLUE,
+                'gray' => Color::Slate,
+            ])
+            ->navigationGroups([
+                NavigationGroup::make('Operación'),
+                NavigationGroup::make('Administración'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->pages([
                 Dashboard::class,
                 Ventas::class,
@@ -91,6 +116,10 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => auth()->check()
                     ? Blade::render('@persist("ct-connection-status")@livewire("connection-status")@endpersist')
                     : ''
+            )
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.components.sidebar-motion')
             )
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,

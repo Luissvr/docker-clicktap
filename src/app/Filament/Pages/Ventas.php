@@ -3,9 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Actions\RejectSaleAction;
+use App\Models\Contabilidad\Documento;
 use App\Models\Pagina;
 use App\Support\BusinessLedger;
 use App\Support\CatalogConnection;
+use App\Support\Contabilidad\TablasContables;
 use App\Support\PageSaleSnapshot;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Grid;
@@ -27,6 +29,8 @@ class Ventas extends Page implements HasForms
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
     protected static ?string $navigationLabel = 'Ventas';
+
+    protected static ?string $navigationGroup = 'Administración';
 
     protected static ?string $title = 'Ventas';
 
@@ -137,6 +141,7 @@ class Ventas extends Page implements HasForms
                 'sale' => $sale,
                 'pageId' => $sale->pagina_id,
                 'pageName' => $sale->pagina_nombre,
+                'documents' => $this->taxDocuments([$sale->id]),
             ];
         }
 
@@ -153,7 +158,7 @@ class Ventas extends Page implements HasForms
 
         $sales = $query->limit(100)->get();
 
-        return ['sale' => null, 'sales' => $sales];
+        return ['sale' => null, 'sales' => $sales, 'documents' => $this->taxDocuments($sales->pluck('id')->all())];
     }
 
     public function createSale(): void
@@ -332,6 +337,21 @@ class Ventas extends Page implements HasForms
             'data.cliente_nombre' => ['nullable', 'string', 'max:255'],
             'data.local_nombre' => ['nullable', 'string', 'max:255'],
         ])['data'];
+    }
+
+    /**
+     * Documento tributario vigente de cada venta, si el módulo contable ya está instalado.
+     *
+     * @param  list<string>  $saleIds
+     * @return array<string, Documento>
+     */
+    private function taxDocuments(array $saleIds): array
+    {
+        if ($saleIds === [] || ! TablasContables::disponibles()) {
+            return [];
+        }
+
+        return Documento::query()->vigentes()->whereIn('venta_id', $saleIds)->get()->keyBy('venta_id')->all();
     }
 
     private function sale(string $id): object

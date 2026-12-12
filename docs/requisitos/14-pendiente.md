@@ -1,5 +1,5 @@
 # 14 — Pendiente: lo que no existe o está a medias
-Última revisión: 2026-12-11
+Última revisión: 2026-12-12
 
 Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos y pruebas, y se borra de aquí.
 
@@ -14,7 +14,7 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-07 | Placas NFC y solicitudes de cambio | Tablas `placas_nfc`, `asignaciones_placa`, `solicitudes_cambio` sin uso. | nuevo |
 | PEN-08 | Cola de publicación durable | Hoy en archivos, sin idempotencia ni soporte multi-instancia. | 05 |
 | PEN-09 | Refactor de `BusinessLedger` (~850 líneas) | Dividir en Inventario, Compras, Catálogo y Publicación. | 08 |
-| PEN-10 | Conciliación contable formal y reportes | Cobro de mantención mensual (`cobros`) sin uso. | 09 |
+| PEN-10 | Conciliación con la cartola de Mercado Pago | Importar la cartola y cruzarla con cobros y pagos. Cobro de mantención mensual (`cobros`) sin uso. | 09 |
 | PEN-12 | Integración continua | No hay flujos de trabajo; `quality:pages` se ejecuta a mano. | 13 |
 | PEN-14 | Vista previa pública Astro de borradores | Sin ruta pública hoy. | 05 |
 | PEN-15 | Benchmarks de rendimiento | p50/p95 con 100, 1.000 y 10.000 páginas; separar el sondeo del resumen. | 13 |
@@ -26,3 +26,7 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-22 | Homónimo de otra ciudad en las sugerencias de Brave | «Casa Minga» (Concepción) recibió «Casa Galería Café \| Bogotá». Hoy el administrador lo ve en la vista previa (INV-37); falta además descartar automáticamente resultados cuya ubicación sea otra ciudad. | 12 (INV-30) |
 | PEN-23 | Regenerar `src/package-lock.json` | npm 11.21 o superior lo rechaza (falta el par implícito `react` de dependencias opcionales de `@laravel/multiplex`); mientras tanto la imagen de producción fija Node 24.13.0. Es un cambio de dependencias: requiere aprobación. | 15 |
 | PEN-24 | Retirar la sincronización con Supabase | Tras unos días estables en el VPS: quitar el catálogo local, la conexión y los comandos de Supabase (`docker-compose.supabase.yml`, `CatalogConnection`, `sync-local-catalog`, `migrate-logos-to-supabase`) y actualizar CLAUDE.md (dos archivos de Compose y `AUTH_DB_CONNECTION` en las pruebas). | 10 / 15 |
+| PEN-25 | Importar el Registro de Compras y Ventas del SII | CSV descargado de sii.cl → documentos recibidos y emitidos, sin duplicar folios. Paso previo para automatizar el F29. | 09 |
+| PEN-26 | Emisión de boletas y facturas electrónicas | Integración con un proveedor de DTE por API; hoy los documentos se emiten fuera y se registran a mano. | 09 |
+| PEN-27 | Feriados en el vencimiento del F29 y exportación XLSX | Hoy solo se corre el fin de semana; XLSX requiere aprobar una dependencia. | 09 |
+| PEN-28 | Pruebas automáticas de adjuntos contables y del control de cuadre en PostgreSQL | Verificados a mano en el ensayo (CON-15, CON-18). | 09 |
