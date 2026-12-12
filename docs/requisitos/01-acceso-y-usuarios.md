@@ -1,5 +1,5 @@
 # 01 — Acceso y usuarios
-Última revisión: 2026-12-11 · Estado: ✅ (sin roles)
+Última revisión: 2026-12-12 · Estado: ✅ (sin roles)
 
 ## Objetivo
 Controlar quién entra al panel de administración y mostrar el estado de las conexiones.
@@ -17,6 +17,7 @@ Administrador (usuario con `activo = true`), socio (alta por consola).
 | ACC-05 | Ofrecer cerrar sesión y ver el perfil desde el pie del menú lateral. | 🟡 | Manual. |
 | ACC-06 | Usar el mismo panel Filament para el resumen y las pantallas de contenido, con navegación plana. | ✅ | AdminUiTest: dashboard_uses_the_same_filament_panel_as_content_screens, sidebar_displays_flat_navigation_without_removed_screens |
 | ACC-08 | Usar la identidad visual celeste de clicktap.app (azul #1559EE, tinta #141821), con la marca «clicktap.» que se contrae a «c.», menú lateral animado agrupado en Operación y Administración, y el cajón cerrado al cargar en móvil. | ✅ / 🟡 | AdminUiTest: theme_css_uses_the_clicktap_celeste_palette_and_sidebar_rules, sidebar_displays_flat_navigation_without_removed_screens; animación y móvil, manual. |
+| ACC-09 | Precargar la vista al pasar el cursor sobre el menú lateral y las pestañas de un clúster, para que el clic la muestre sin esperar al servidor; la lista de Páginas muestra 12 tarjetas por vista (12, 24 o 48). | 🟡 | Manual (2026-12-12: una sola petición al pasar el cursor, ninguna al hacer clic y cambio de vista de 24 ms). |
 | ACC-07 | Registrar qué socio hizo cada cambio compartido. | ✅ | SharedCatalogTest: partners_share_clients_and_locales_and_changes_record_the_actor |
 
 ## Reglas de negocio

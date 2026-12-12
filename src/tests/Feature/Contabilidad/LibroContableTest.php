@@ -243,6 +243,22 @@ class LibroContableTest extends TestCase
         $this->assertSame('2026-12-21', $noviembre['vencimiento']->toDateString());
     }
 
+    public function test_cached_vat_summary_is_refreshed_after_each_ledger_change(): void
+    {
+        $this->assertSame(0, app(CalculadoraIva::class)->resumen('2026-11')['debito']);
+
+        $factura = $this->libro()->registrarDocumento([
+            'direccion' => 'emitido', 'tipo' => 'factura', 'folio' => '3', 'fecha_emision' => '2026-11-23',
+            'tercero_id' => $this->bec()->id, 'cuenta_resultado_id' => $this->cuentaId('4.1.01'), 'neto' => 125000,
+        ]);
+
+        $this->assertSame(23750, app(CalculadoraIva::class)->resumen('2026-11')['debito']);
+
+        $this->libro()->anularDocumento($factura, 'Folio equivocado');
+
+        $this->assertSame(0, app(CalculadoraIva::class)->resumen('2026-11')['debito']);
+    }
+
     public function test_fee_receipts_withhold_tax_and_credit_notes_reverse_sales(): void
     {
         $honorarios = $this->libro()->registrarDocumento([

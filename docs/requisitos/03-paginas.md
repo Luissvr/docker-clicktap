@@ -1,5 +1,5 @@
 # 03 — Páginas (editor, estado comercial y papelera)
-Última revisión: 2026-11-12 · Estado: ✅
+Última revisión: 2026-12-12 · Estado: ✅
 
 ## Objetivo
 Crear y mantener la tarjeta digital pública de cada negocio: contenido, enlaces, apariencia, vista previa, estado comercial y ciclo de vida (borrador, papelera).
@@ -45,7 +45,7 @@ Administrador.
 ### Listado
 | ID | El sistema debe… | Estado | Verificación |
 |---|---|---|---|
-| PAG-40 | Listar las páginas de a 50, con detalle y acciones aun con contenido largo, y ordenarlas por nombre desde la barra. | ✅ | ResponsiveContentTablesTest: pages_start_with_fifty_records_per_page, pages_keep_all_details_and_actions_with_long_content, pages_can_be_ordered_by_name_from_the_toolbar |
+| PAG-40 | Listar las páginas de a 12 (opciones 12, 24 o 48, para que la vista cargue rápido), con detalle y acciones aun con contenido largo, y ordenarlas por nombre desde la barra. | ✅ | ResponsiveContentTablesTest: pages_start_with_twelve_records_per_page, pages_keep_all_details_and_actions_with_long_content, pages_can_be_ordered_by_name_from_the_toolbar |
 | PAG-41 | Enlazar al sitio público solo cuando el envío ya se realizó. | ✅ | ResponsiveContentTablesTest: pages_link_to_the_public_site_only_after_publication_is_sent |
 | PAG-42 | Buscar y filtrar tarjetas por estado y contar por búsqueda y álbum; limpiar filtros; ordenar y paginar antes de renderizar. | ✅ | PublicacionesSitioTest: search_and_status_cards_replace_the_old_filters…, sort_and_page_size_are_applied_before_rendering_cards, commercial_counts_follow_search_and_album, clear_filters_restores_defaults |
 

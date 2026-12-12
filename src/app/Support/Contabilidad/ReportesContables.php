@@ -22,6 +22,11 @@ final class ReportesContables
      */
     public function diario(string $periodo): array
     {
+        return CacheContable::recordar("diario:{$periodo}", fn (): array => $this->calcularDiario($periodo));
+    }
+
+    private function calcularDiario(string $periodo): array
+    {
         [$desde, $hasta] = $this->rango($periodo);
         $asientos = Asiento::query()
             ->with(['lineas' => fn ($query) => $query->orderByDesc('debe'), 'lineas.cuenta'])
@@ -40,6 +45,11 @@ final class ReportesContables
      * @return list<array{cuenta: Cuenta, inicial: int, movimientos: Collection<int, object>, debe: int, haber: int, saldo: int, lado: string}>
      */
     public function mayor(string $periodo): array
+    {
+        return CacheContable::recordar("mayor:{$periodo}", fn (): array => $this->calcularMayor($periodo));
+    }
+
+    private function calcularMayor(string $periodo): array
     {
         [$desde, $hasta] = $this->rango($periodo);
         $conexion = $this->libro->connection();
@@ -89,6 +99,11 @@ final class ReportesContables
      */
     public function balance(string $periodo): array
     {
+        return CacheContable::recordar("balance:{$periodo}", fn (): array => $this->calcularBalance($periodo));
+    }
+
+    private function calcularBalance(string $periodo): array
+    {
         [, $hasta] = $this->rango($periodo);
         $sumas = $this->libro->connection()->table('contabilidad_asiento_lineas as l')
             ->join('contabilidad_asientos as a', 'a.id', '=', 'l.asiento_id')
@@ -125,6 +140,11 @@ final class ReportesContables
      * @return list<array{tipo: string, titulo: string, detalle: string, monto: int|null, url: string|null, urgente: bool}>
      */
     public function pendientes(?string $urlDocumentos = null, ?string $urlPagos = null): array
+    {
+        return CacheContable::recordar('pendientes:'.md5($urlDocumentos.'|'.$urlPagos), fn (): array => $this->calcularPendientes($urlDocumentos, $urlPagos));
+    }
+
+    private function calcularPendientes(?string $urlDocumentos = null, ?string $urlPagos = null): array
     {
         $hoy = now('America/Santiago')->startOfDay();
         $avisos = [];
@@ -199,6 +219,11 @@ final class ReportesContables
      * @return Collection<int, Documento>
      */
     public function libroCompraVenta(string $periodo, string $direccion): Collection
+    {
+        return CacheContable::recordar("libro:{$direccion}:{$periodo}", fn (): Collection => $this->calcularLibroCompraVenta($periodo, $direccion));
+    }
+
+    private function calcularLibroCompraVenta(string $periodo, string $direccion): Collection
     {
         return Documento::query()->vigentes()->with('tercero')
             ->where('periodo_iva', $periodo)->where('direccion', $direccion)

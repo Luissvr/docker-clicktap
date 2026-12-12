@@ -49,6 +49,7 @@ Clúster «Contabilidad» (grupo Administración) con pestañas superiores: IVA 
 | CON-25 | Mostrar el libro diario del período con totales y estado «Cuadra / No cuadra», el libro mayor como cuentas T con saldo inicial y saldo deudor o acreedor, y el balance de comprobación acumulado. | ✅ | PanelContableTest: every_accounting_screen_loads_with_real_numbers |
 | CON-26 | Exportar a CSV (separador «;», UTF-8 con BOM, celdas protegidas contra fórmulas) el libro de ventas, el de compras, el diario y el balance. | ✅ / 🟡 | PanelContableTest: the_sales_book_exports_to_csv (ventas); los demás, manual. |
 | CON-27 | Cargar los movimientos reales iniciales (factura 3 a BEC, cobro anticipado de BEC por $180.000, factura 127187 de Macro Gráfica, capital suscrito por enterar) solo a pedido y una sola vez: `php artisan db:seed --class=DatosInicialesClickTapSeeder --force`. | ✅ | PanelContableTest: the_initial_data_seeder_loads_the_real_movements_once |
+| CON-28 | Guardar en caché por 10 minutos los reportes ya calculados (IVA, períodos, pendientes, libros, balance, declaraciones y documentos de las ventas) e invalidarlos con cada escritura contable al confirmar la transacción, para no repetir consultas remotas al navegar. | ✅ | LibroContableTest: cached_vat_summary_is_refreshed_after_each_ledger_change |
 | CON-07 | Conciliación contable formal con la cartola de Mercado Pago e importación del Registro de Compras y Ventas del SII. | ❌ | Ver PEN-10 y PEN-25. |
 
 ## Reglas de negocio

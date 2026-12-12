@@ -633,8 +633,8 @@ class PaginaResource extends Resource
         return $table
             ->searchPlaceholder('Buscar páginas, locales o rutas…')
             ->defaultSort('updated_at', 'desc')
-            ->paginationPageOptions([10, 25, 50])
-            ->defaultPaginationPageOption(50)
+            ->paginationPageOptions([12, 24, 48])
+            ->defaultPaginationPageOption(12)
             ->contentGrid(['default' => 1, 'md' => 2, 'xl' => 3])
             ->columns([
                 Tables\Columns\Layout\Grid::make(['default' => 1])

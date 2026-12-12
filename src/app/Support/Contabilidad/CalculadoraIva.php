@@ -89,6 +89,11 @@ final class CalculadoraIva
      */
     public function resumen(string $periodo): array
     {
+        return CacheContable::recordar("resumen:{$periodo}", fn (): array => $this->calcularResumen($periodo));
+    }
+
+    private function calcularResumen(string $periodo): array
+    {
         $documentos = Documento::query()->vigentes()->where('periodo_iva', $periodo)->get();
         $emitidos = $documentos->where('direccion', 'emitido');
         $recibidos = $documentos->where('direccion', 'recibido');
@@ -161,6 +166,11 @@ final class CalculadoraIva
      * @return list<string>
      */
     public function periodos(): array
+    {
+        return CacheContable::recordar('periodos', fn (): array => $this->calcularPeriodos());
+    }
+
+    private function calcularPeriodos(): array
     {
         $actual = now('America/Santiago')->format('Y-m');
         $inicio = config('clicktap.contabilidad.inicio_actividades')

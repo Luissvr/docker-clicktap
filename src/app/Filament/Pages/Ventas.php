@@ -7,6 +7,7 @@ use App\Models\Contabilidad\Documento;
 use App\Models\Pagina;
 use App\Support\BusinessLedger;
 use App\Support\CatalogConnection;
+use App\Support\Contabilidad\CacheContable;
 use App\Support\Contabilidad\TablasContables;
 use App\Support\PageSaleSnapshot;
 use Filament\Forms\Components\Checkbox;
@@ -351,7 +352,9 @@ class Ventas extends Page implements HasForms
             return [];
         }
 
-        return Documento::query()->vigentes()->whereIn('venta_id', $saleIds)->get()->keyBy('venta_id')->all();
+        sort($saleIds);
+
+        return CacheContable::recordar('ventas:'.md5(implode(',', $saleIds)), fn (): array => Documento::query()->vigentes()->whereIn('venta_id', $saleIds)->get()->keyBy('venta_id')->all());
     }
 
     private function sale(string $id): object

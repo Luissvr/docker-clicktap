@@ -81,7 +81,7 @@ class ResponsiveContentTablesTest extends TestCase
             ->assertSee('Sin publicar')
             ->assertSee('Última edición:')
             ->assertSee('Ordenar por')
-            ->assertSee('50 por página')
+            ->assertSee('48 por página')
             ->assertDontSee('https://clicktap.app/'.$page->slug, false)
             ->assertSee('Vista previa')
             ->assertSee('Vista móvil')
@@ -102,19 +102,19 @@ class ResponsiveContentTablesTest extends TestCase
             ->assertDontSee('https://clicktap.app/pagina-borrador', false);
     }
 
-    public function test_pages_start_with_fifty_records_per_page(): void
+    public function test_pages_start_with_twelve_records_per_page(): void
     {
-        Pagina::factory()->count(51)->create();
+        Pagina::factory()->count(49)->create();
         $this->actingAs(User::factory()->create(['activo' => true]));
 
         $list = Livewire::test(ListPaginas::class);
 
-        $list->assertSet('tableRecordsPerPage', 50);
-        $this->assertCount(50, $list->instance()->getTableRecords());
-        $this->assertSame(51, $list->instance()->getTableRecords()->total());
+        $list->assertSet('tableRecordsPerPage', 12);
+        $this->assertCount(12, $list->instance()->getTableRecords());
+        $this->assertSame(49, $list->instance()->getTableRecords()->total());
 
-        $list->set('tableRecordsPerPage', 25);
-        $this->assertCount(25, $list->instance()->getTableRecords());
+        $list->set('tableRecordsPerPage', 48);
+        $this->assertCount(48, $list->instance()->getTableRecords());
     }
 
     public function test_pages_can_be_ordered_by_name_from_the_toolbar(): void

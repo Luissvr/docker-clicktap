@@ -199,6 +199,19 @@
             }
         };
 
+        // Precarga al pasar el cursor (Livewire `wire:navigate.hover`): la vista ya
+        // viene en camino cuando se hace clic. El atributo se cambia justo después
+        // de reemplazar la página y antes de que Alpine la inicialice, así cada
+        // enlace queda con un solo manejador de navegación.
+        document.addEventListener('alpine:navigating', (event) => {
+            event.detail?.onSwap?.(() => {
+                document.querySelectorAll('.fi-sidebar a[wire\\:navigate], .fi-page-sub-navigation-tabs a[wire\\:navigate]').forEach((link) => {
+                    link.removeAttribute('wire:navigate');
+                    link.setAttribute('wire:navigate.hover', '');
+                });
+            });
+        });
+
         document.addEventListener('livewire:navigated', () => {
             fitSidebarToViewport();
             const from = pendingFrom;
