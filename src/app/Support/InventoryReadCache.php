@@ -11,6 +11,9 @@ use stdClass;
 
 class InventoryReadCache
 {
+    /** Segundos que dura una lectura; cada operación del ledger la invalida antes. */
+    public const TTL_SECONDS = 60;
+
     public function remember(Connection $connection, string $key, Closure $read): array
     {
         if ($connection->transactionLevel() > 0) {
@@ -28,7 +31,7 @@ class InventoryReadCache
         }
 
         $value = $read();
-        $cache->put($cacheKey, serialize($value), 20);
+        $cache->put($cacheKey, serialize($value), self::TTL_SECONDS);
 
         return $value;
     }

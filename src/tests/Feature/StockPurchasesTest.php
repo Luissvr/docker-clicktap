@@ -36,7 +36,7 @@ class StockPurchasesTest extends TestCase
         $this->assertDatabaseCount('inventario_lotes', 1);
         $this->assertDatabaseCount('caja_movimientos', 1);
         $this->assertDatabaseHas('inventario_productos', ['id' => $product->id, 'existencia' => 10]);
-        $page->call('openPurchases')->assertSee('FAC-123')->assertSee('15.000');
+        $page->call('setFilter', 'compras')->assertSee('Proveedor prueba')->assertSee('$20.000')->assertSee('Faltan $15.000');
         $purchaseId = DB::table('inventario_compras')->value('id');
         $page->callAction('pagarCompra', arguments: ['compra' => $purchaseId], data: [
             'monto_clp' => 15000, 'fecha' => '2026-10-23', 'clave_operacion' => 'balance-test',
@@ -92,7 +92,7 @@ class StockPurchasesTest extends TestCase
         $ledger->initializeCatalog();
         $product = DB::table('inventario_productos')->value('id');
         $id = $ledger->receive($product, 1, null, 0, null, null, '2026-10-23', 'unknown');
-        Livewire::test(StockTarjetas::class)->call('openPurchases')->assertSee('Por confirmar');
+        Livewire::test(StockTarjetas::class)->call('setFilter', 'compras')->assertSee('costo por confirmar');
         $this->expectException(ValidationException::class);
         $ledger->payPurchase($id, 1, '2026-10-23', 'invalid');
     }
@@ -100,9 +100,9 @@ class StockPurchasesTest extends TestCase
     public function test_stock_filters_survive_switching_sections(): void
     {
         $this->actingAs(User::factory()->create());
-        Livewire::test(StockTarjetas::class)->set('buscar', 'Tarjeta')->set('activeTab', 'historial')
+        Livewire::test(StockTarjetas::class)->set('buscar', 'Tarjeta')->set('stockPage', 3)->call('setFilter', 'compras')
             ->assertSet('buscar', 'Tarjeta')->assertSet('stockPage', 1);
-        Livewire::test(StockTarjetas::class)->assertSet('buscar', 'Tarjeta')->assertSet('activeTab', 'historial');
+        Livewire::test(StockTarjetas::class)->assertSet('buscar', 'Tarjeta')->assertSet('filtro', 'compras');
     }
 
     public function test_invalid_purchase_shows_an_error_and_does_not_change_stock_or_cash(): void

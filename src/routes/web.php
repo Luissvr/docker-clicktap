@@ -1,11 +1,17 @@
 <?php
 
+use App\Filament\Pages\StockTarjetas;
 use App\Models\Pagina;
 use App\Support\LogoCache;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 Route::redirect('/', '/admin');
+
+// Ventas y Stock de tarjetas se unieron en Inventario: los enlaces antiguos siguen funcionando.
+Route::get('/admin/ventas', fn (Request $request) => redirect(StockTarjetas::getUrl(array_filter(['venta' => $request->string('venta')->toString()]))))->middleware('auth');
+Route::get('/admin/stock-tarjetas', fn () => redirect(StockTarjetas::getUrl()))->middleware('auth');
 
 Route::get('/preview/{pagina:slug}', function (Pagina $pagina) {
     return view('paginas.preview', ['pagina' => $pagina->load('enlaces')]);

@@ -57,7 +57,8 @@ class AdminUiTest extends TestCase
             ->assertSee('Resumen')
             ->assertSee('Clientes')
             ->assertSee('Páginas')
-            ->assertSee('Stock de tarjetas')
+            ->assertSee('Inventario')
+            ->assertDontSee('Stock de tarjetas')
             ->assertSee('Contabilidad')
             ->assertSee('Publicaciones')
             ->assertSee('Configuración de precios')
@@ -67,7 +68,8 @@ class AdminUiTest extends TestCase
             ->assertSee('/admin/clientes', false)
             ->assertSee('/admin/local-negocios', false)
             ->assertSee('/admin/paginas', false)
-            ->assertSee('/admin/stock-tarjetas', false)
+            ->assertSee('/admin/inventario', false)
+            ->assertDontSee('/admin/ventas', false)
             ->assertSee('/admin/contabilidad', false)
             ->assertDontSee('/admin/placas-nfc', false)
             ->assertDontSee('/admin/solicitudes-cambio', false)
@@ -80,10 +82,10 @@ class AdminUiTest extends TestCase
     {
         $user = User::factory()->make(['activo' => true]);
 
-        $this->actingAs($user)->get('/admin/stock-tarjetas')
+        $this->actingAs($user)->get('/admin/inventario')
             ->assertOk()
             ->assertSee('fi-sidebar', false)
-            ->assertSee('Stock de tarjetas');
+            ->assertSee('Inventario');
 
         $this->actingAs($user)->get('/admin/contabilidad')->assertRedirect('/admin/contabilidad/resumen');
 

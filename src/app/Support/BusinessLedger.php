@@ -46,6 +46,21 @@ class BusinessLedger
         $this->invalidateReads();
     }
 
+    /**
+     * Cambia el precio de venta y el mínimo de aviso de un producto, sin tocar su stock.
+     */
+    public function updateProductSettings(string $productId, ?int $price, int $minimum): void
+    {
+        $this->nonnegative($price, 'precio_clp');
+        $this->nonnegative($minimum, 'minimo');
+        $updated = $this->connection()->table('inventario_productos')->where('id', $productId)
+            ->update(['precio_clp' => $price, 'minimo' => $minimum, 'updated_at' => now()]);
+        if ($updated === 0) {
+            $this->invalid('producto_id', 'El producto ya no existe.');
+        }
+        $this->invalidateReads();
+    }
+
     public function createProduct(array $data): string
     {
         $data['sku'] = Str::upper(trim($data['sku'] ?? ''));

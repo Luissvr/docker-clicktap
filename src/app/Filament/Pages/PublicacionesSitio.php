@@ -10,7 +10,6 @@ use App\Support\BusinessLedger;
 use App\Support\CatalogConnection;
 use App\Support\CatalogSyncState;
 use App\Support\FieldSaleService;
-use App\Support\PageSaleSnapshot;
 use App\Support\PageTrash;
 use App\Support\PublicationQueue;
 use Filament\Notifications\Notification;
@@ -466,7 +465,7 @@ class PublicacionesSitio extends Page
     {
         abort_unless(auth()->user()?->activo, 403);
         $saleId = app(FieldSaleService::class)->draftForPage($pageId);
-        $this->redirect(Ventas::getUrl(['venta' => $saleId]), navigate: true);
+        $this->redirect(StockTarjetas::getUrl(['venta' => $saleId]), navigate: true);
     }
 
     /**

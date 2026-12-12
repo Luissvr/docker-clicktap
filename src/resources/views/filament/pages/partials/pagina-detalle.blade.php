@@ -109,7 +109,7 @@
                 <div><dt>Local</dt><dd>{{ $page->local?->nombre_interno ?: 'Sin local' }}</dd></div>
                 <div><dt>Venta</dt><dd>
                     @if ($page->venta_id)
-                        <a href="{{ \App\Filament\Pages\Ventas::getUrl(['venta' => $page->venta_id]) }}" wire:navigate class="ct-detail-link">{{ $saleState }}</a>
+                        <a href="{{ \App\Filament\Pages\StockTarjetas::getUrl(['venta' => $page->venta_id]) }}" wire:navigate class="ct-detail-link">{{ $saleState }}</a>
                     @else
                         Sin venta
                     @endif

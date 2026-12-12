@@ -248,7 +248,7 @@ class BusinessLedgerTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/admin/stock-tarjetas')->assertOk()->assertSee('Stock de tarjetas');
+        $this->get('/admin/inventario')->assertOk()->assertSee('Inventario');
         $this->followingRedirects()->get('/admin/contabilidad')->assertOk()->assertSee('IVA y F29');
         $this->get('/admin/contabilidad/caja')->assertOk()->assertSee('Caja y márgenes');
     }

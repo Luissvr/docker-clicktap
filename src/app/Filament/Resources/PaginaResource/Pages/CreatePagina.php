@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\PaginaResource\Pages;
 
 use App\Filament\Pages\PublicacionesSitio;
-use App\Filament\Pages\Ventas;
+use App\Filament\Pages\StockTarjetas;
 use App\Filament\Resources\PaginaResource;
 use App\Filament\Resources\PaginaResource\Pages\Concerns\LoadsPagePreview;
 use App\Filament\Resources\PaginaResource\Pages\Concerns\OrdersPageLinks;
@@ -97,7 +97,7 @@ class CreatePagina extends CreateRecord
     protected function getRedirectUrl(): string
     {
         return $this->ventaId
-            ? Ventas::getUrl(['venta' => $this->ventaId])
+            ? StockTarjetas::getUrl(['venta' => $this->ventaId])
             : PublicacionesSitio::getUrl();
     }
 }

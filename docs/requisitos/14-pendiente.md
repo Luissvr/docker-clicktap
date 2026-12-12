@@ -7,7 +7,7 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 |---|---|---|---|
 | PEN-01 | Portal «Mi web» y módulo Sitios web | Plan 3 (`PLAN_03_GESTION_WEB_Y_LANDINGS.md`): solo existe el documento. | nuevo |
 | PEN-02 | Roles y propiedad | `User` solo tiene `activo`; falta propietario, editor y solo lectura. | 01 |
-| PEN-03 | Pantalla de configuración de precios | `ConfiguracionPrecios` es un marcador «En preparación». Hoy: Stock → precio sugerido y combos fijos en `FieldSaleService` (tarjetas y acrílico). | 07 / 08 |
+| PEN-03 | Pantalla de configuración de precios | `ConfiguracionPrecios` es un marcador «En preparación». Hoy: precio en la ficha del producto de Inventario y combos fijos en `FieldSaleService` (tarjetas y acrílico). | 07 / 08 |
 | PEN-04 | Listar todos los negocios homónimos | Google Places API (New) Text Search (clave y facturación, decisión D2) o lista secundaria con Brave. | 12 |
 | PEN-05 | Segunda fuente automática de redes | Serper.dev o SerpApi tras Brave. Mientras tanto: pegar el enlace (INV-33). | 12 |
 | PEN-06 | Versionado y aprobación de páginas | Tablas `versiones_pagina` y `enlaces_version` sin uso. | 03 |
@@ -31,4 +31,4 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-27 | Feriados en el vencimiento del F29 y exportación XLSX | Hoy solo se corre el fin de semana; XLSX requiere aprobar una dependencia. | 09 |
 | PEN-28 | Pruebas automáticas de adjuntos contables y del control de cuadre en PostgreSQL | Verificados a mano en el ensayo (CON-15, CON-18). | 09 |
 | PEN-29 | Unificar los selectores de formularios Filament con `x-ct-select` | Los `Select::make` (Contabilidad, Locales, editor de Páginas) usan Choices.js con estilos propios. | 16 |
-| PEN-30 | Contar la Tarjeta Google NFC + QR en el resumen de Stock | El resumen y la carga inicial de Stock solo miran `TAR-GOOGLE`; la tarjeta con QR aparece en la lista de productos pero no en los totales de tarjetas. | 08 |
+| PEN-30 | Incluir la Tarjeta Google NFC + QR en la carga inicial | La carga inicial de inventario (`loadInitialInventory`) solo crea existencias de `TAR-GOOGLE`. El estante de Inventario ya muestra la tarjeta con QR con su propio stock. | 08 |

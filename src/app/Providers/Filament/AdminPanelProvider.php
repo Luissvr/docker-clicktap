@@ -7,7 +7,6 @@ use App\Filament\Pages\Contabilidad;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PublicacionesSitio;
 use App\Filament\Pages\StockTarjetas;
-use App\Filament\Pages\Ventas;
 use App\Filament\Resources\PaginaResource\Pages\ListPaginas;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
@@ -86,7 +85,6 @@ class AdminPanelProvider extends PanelProvider
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->pages([
                 Dashboard::class,
-                Ventas::class,
                 StockTarjetas::class,
                 Contabilidad::class,
                 PublicacionesSitio::class,

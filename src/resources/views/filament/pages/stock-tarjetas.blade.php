@@ -1,444 +1,276 @@
+@php
+    $money = fn (?int $value): string => $value === null ? 'Por confirmar' : '$'.number_format($value, 0, ',', '.');
+    $photo = fn (string $sku): ?string => match ($sku) {
+        'TAR-GOOGLE', 'TAR-GOOGLE-QR' => 'tarjeta-google.png',
+        'NFC-CHIP' => 'chip-nfc.jpg',
+        'ACR-BASE', 'ACR-PERSONALIZADO' => 'acrilico.png',
+        default => null,
+    };
+    $combos = collect(\App\Support\FieldSaleService::PRODUCTS)->map(fn ($p) => collect($p['combos'])->map(fn ($total, $qty) => ($qty === 1 ? '' : $qty.' × ').'$'.number_format($total, 0, ',', '.'))->implode(', '));
+    $finished = $products->where('tipo', '!=', 'insumo');
+    $supplies = $products->where('tipo', 'insumo');
+    $pendingCount = $pending['drafts']->count() + $pending['orders']->count() + $pending['purchases']->count() + $finished->where('vendible', true)->where('libre', 0)->count();
+    $dayLabel = function (string $date): string {
+        $day = \Illuminate\Support\Carbon::parse($date)->timezone('America/Santiago');
+
+        return $day->isToday() ? 'Hoy' : ($day->isYesterday() ? 'Ayer' : ucfirst($day->translatedFormat('l j \d\e F')));
+    };
+    $kinds = [
+        'venta' => ['Venta', 'ok'],
+        'pedido' => ['Pedido', 'warn'],
+        'compra' => ['Compra', 'info'],
+        'fabricacion' => ['Fabricación', 'off'],
+        'ajuste' => ['Ajuste', 'bad'],
+    ];
+    $filters = ['todo' => 'Todo', 'ventas' => 'Ventas', 'pedidos' => 'Pedidos', 'compras' => 'Compras', 'fabricacion' => 'Fabricación', 'ajustes' => 'Ajustes'];
+@endphp
 <x-filament-panels::page>
-    <div class="ct-stock">
-        <div class="ct-inventory-actions">
-            <x-filament::button icon="heroicon-o-plus" wire:click="mountAction('entrada')">Añadir compra</x-filament::button>
-            <x-filament::button color="gray" wire:click="mountAction('producto')">Añadir producto</x-filament::button>
-            <x-filament::button color="gray" icon="heroicon-o-clock" wire:click="openPurchases">Historial de compras</x-filament::button>
-            <x-filament::button color="gray" wire:click="mountAction('reservar')">Reservar</x-filament::button>
-            <x-filament::button color="gray" wire:click="mountAction('ajuste')">Ajustar inventario</x-filament::button>
-            <x-filament::button color="gray" wire:click="mountAction('precio')">Editar precio</x-filament::button>
-        </div>
-        <div class="ct-stock-freshness" aria-live="polite">
-            <span>Consultado {{ \Illuminate\Support\Carbon::parse($readAt)->timezone('America/Santiago')->format('H:i:s') }} · Las operaciones confirman el stock actual.</span>
-            <button type="button" wire:click="refreshStock" wire:loading.attr="disabled">Actualizar</button>
-            <span wire:loading role="status">Actualizando…</span>
-            <span wire:offline role="status">Sin conexión. Reconecta antes de registrar movimientos.</span>
-        </div>
-        <nav class="ct-stock-nav" aria-label="Vistas de stock">
-            @foreach (['inventario' => 'Inventario', 'pedidos' => 'Pedidos y reservas', 'produccion' => 'Producción', 'historial' => 'Historial'] as $tab => $label)
-                <button
-                    type="button"
-                    wire:click="$set('activeTab', '{{ $tab }}')"
-                    @class(['ct-stock-tab', 'is-active' => $activeTab === $tab])
-                    aria-current="{{ $activeTab === $tab ? 'page' : 'false' }}"
-                >{{ $label }}</button>
-            @endforeach
-        </nav>
-
-        <div class="ct-stock-surface">
-            <div class="{{ $activeTab === 'inventario' ? '' : 'p-4 sm:p-6' }}">
-                @if ($activeTab === 'inventario')
-                    <section aria-label="Inventario de productos">
-                        <div class="ct-stock-toolbar">
-                            <div>
-                                <h2>Productos</h2>
-                                <p>{{ $products->count() }} {{ $products->count() === 1 ? 'producto' : 'productos' }} en inventario</p>
-                            </div>
-                            <label class="ct-stock-search">
-                                <x-heroicon-o-magnifying-glass aria-hidden="true" />
-                                <span class="sr-only">Buscar productos por nombre o SKU</span>
-                                <input type="search" wire:model.live.debounce.500ms="buscar" placeholder="Buscar productos" />
-                            </label>
-                        </div>
-
-                        <ul class="ct-stock-products" aria-label="Productos" wire:loading.class="opacity-60" wire:target="buscar">
-                            @forelse ($products as $prod)
-                                @php
-                                    $free = max(0, $prod->existencia - $prod->reservado_pedidos - $prod->reservado_produccion);
-                                    $isLow = $prod->minimo > 0 && $free <= $prod->minimo;
-                                    $photo = match ($prod->sku) {
-                                        'TAR-GOOGLE' => 'tarjeta-google.png',
-                                        'NFC-CHIP' => 'chip-nfc.jpg',
-                                        'ACR-BASE', 'ACR-PERSONALIZADO' => 'acrilico.png',
-                                        default => null,
-                                    };
-                                @endphp
-                                <li wire:key="stock-product-{{ $prod->id }}" class="ct-stock-product">
-                                    <details class="ct-stock-details">
-                                        <summary class="ct-stock-product-row">
-                                            <div class="ct-stock-photo">
-                                                @if ($photo)
-                                                    <img src="{{ asset('images/inventory/'.$photo) }}" alt="{{ $prod->nombre }}" width="112" height="112" loading="lazy" />
-                                                @else
-                                                    <x-heroicon-o-cube aria-hidden="true" />
-                                                @endif
-                                            </div>
-                                            <div class="ct-stock-product-info">
-                                                <h3>{{ $prod->nombre }}</h3>
-                                                <p class="ct-stock-description">{{ $prod->tipo === 'terminado' ? 'Producto terminado' : 'Insumo' }} · {{ $prod->sku }}</p>
-                                                <p class="ct-stock-price">{{ $prod->precio_clp !== null ? '$'.number_format($prod->precio_clp, 0, ',', '.').' CLP' : 'Precio por definir' }}</p>
-                                            </div>
-                                            <div class="ct-stock-availability">
-                                                <span @class(['ct-stock-quantity', 'is-empty' => $free === 0, 'is-low' => $free > 0 && $isLow])>{{ number_format($free, 0, ',', '.') }} <span>disponibles</span></span>
-                                                <span class="ct-stock-status">{{ $free === 0 ? 'Sin disponibilidad' : ($isLow ? 'Stock bajo' : ($prod->vendible ? 'Para venta' : 'Para producción')) }}</span>
-                                            </div>
-                                            <x-heroicon-o-chevron-right class="ct-stock-chevron" aria-hidden="true" />
-                                        </summary>
-                                        <div class="ct-stock-product-detail">
-                                            <dl>
-                                                <div><dt>Existencia física</dt><dd>{{ $prod->existencia }}</dd></div>
-                                                <div><dt>Reservado a pedidos</dt><dd>{{ $prod->reservado_pedidos }}</dd></div>
-                                                <div><dt>Apartado para producción</dt><dd>{{ $prod->reservado_produccion }}</dd></div>
-                                                <div><dt>Disponible</dt><dd>{{ $free }}</dd></div>
-                                            </dl>
-                                        </div>
-                                    </details>
-                                </li>
-                            @empty
-                                <li class="ct-stock-empty">
-                                    <x-heroicon-o-magnifying-glass aria-hidden="true" />
-                                    <h3>{{ trim($buscar) !== '' ? 'No encontramos productos' : 'Tu inventario aún está vacío' }}</h3>
-                                    <p>{{ trim($buscar) !== '' ? 'Prueba con otro nombre o código de producto.' : 'Los productos aparecerán aquí cuando estén registrados.' }}</p>
-                                </li>
-                            @endforelse
-                        </ul>
-                    </section>
-                @endif
-
-                <!-- ========================================== -->
-                <!-- PESTAÑA 2: PEDIDOS Y RESERVAS             -->
-                <!-- ========================================== -->
-                @if ($activeTab === 'pedidos')
-                    <div class="space-y-4">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <div class="w-full sm:max-w-xs">
-                                <input
-                                    type="search"
-                                    wire:model.live.debounce.500ms="buscar"
-                                    placeholder="Buscar pedido, cliente, canal..."
-                                    class="w-full rounded-lg border-ct-field text-sm focus:border-ct-blue focus:ring-ct-blue"
-                                >
-                            </div>
-                            <div class="w-full sm:w-40">
-                                <x-filter-select model="estado" label="Estado del pedido" :options="['todos' => 'Pedido: Todos', 'reservado' => 'Reservado', 'entregado' => 'Entregado', 'cancelado' => 'Cancelado']" />
-                            </div>
-                            <div class="w-full sm:w-40">
-                                <x-filter-select model="estadoPago" label="Estado del pago" :options="['todos' => 'Pago: Todos', 'pagado' => 'Pagado 100%', 'parcial' => 'Abono parcial', 'pendiente' => 'Pendiente']" />
-                            </div>
-                        </div>
-
-                        @if ($orders->isEmpty())
-                            <div class="rounded-xl border border-dashed border-ct-line p-8 text-center text-sm text-gray-500">
-                                No hay pedidos registrados con los filtros seleccionados.
-                            </div>
-                        @else
-                            <div class="overflow-x-auto rounded-lg border border-ct-line">
-                                <table class="ct-responsive-table w-full min-w-[820px] text-left text-sm divide-y divide-ct-line">
-                                    <thead class="bg-ct-mist text-xs font-semibold uppercase tracking-wider text-ct-muted">
-                                        <tr>
-                                            <th class="py-3 px-3">Fecha</th>
-                                            <th class="py-3 px-3">Producto / Cantidad</th>
-                                            <th class="py-3 px-3">Cliente & Canal</th>
-                                            <th class="py-3 px-3 text-right">Total CLP</th>
-                                            <th class="py-3 px-3 text-center">Estado Pedido</th>
-                                            <th class="py-3 px-3 text-center">Estado del Pago</th>
-                                            <th class="py-3 px-3 text-right">Acciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-ct-line bg-white">
-                                        @foreach ($orders as $order)
-                                            <tr class="hover:bg-ct-mist/50 transition-colors">
-                                                <td data-label="Fecha" class="py-3 px-3 whitespace-nowrap text-xs text-gray-600">
-                                                    {{ substr($order->created_at, 0, 10) }}
-                                                    @if ($order->reservado_hasta)
-                                                        <span class="block text-[11px] text-amber-700">Revisión: {{ substr($order->reservado_hasta, 0, 10) }}</span>
-                                                    @endif
-                                                </td>
-                                                <td data-label="Producto / Cantidad" class="py-3 px-3">
-                                                    <span class="font-semibold text-ct-ink">{{ $order->producto_nombre }}</span>
-                                                    <span class="block text-xs text-gray-500">Cantidad: <strong>{{ $order->cantidad }}</strong> × ${{ number_format($order->precio_unitario_clp, 0, ',', '.') }}</span>
-                                                </td>
-                                                <td data-label="Cliente &amp; Canal" class="py-3 px-3">
-                                                    <span class="font-medium text-ct-ink">{{ $order->cliente ?: 'Venta directa' }}</span>
-                                                    <span class="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 uppercase font-mono ml-1">
-                                                        {{ $order->canal }}
-                                                    </span>
-                                                    @if ($order->referencia_externa)
-                                                        <span class="block text-xs text-gray-500">Ref: {{ $order->referencia_externa }}</span>
-                                                    @endif
-                                                </td>
-                                                <td data-label="Total CLP" class="py-3 px-3 text-right font-semibold text-ct-ink">
-                                                    ${{ number_format($order->total_clp, 0, ',', '.') }}
-                                                </td>
-                                                <td data-label="Estado Pedido" class="py-3 px-3 text-center">
-                                                    @if ($order->estado === 'reservado')
-                                                        <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Reservado</span>
-                                                    @elseif ($order->estado === 'entregado')
-                                                        <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Entregado</span>
-                                                    @else
-                                                        <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">Cancelado</span>
-                                                    @endif
-                                                </td>
-                                                <td data-label="Estado del Pago" class="py-3 px-3 text-center">
-                                                    @if ($order->estado_pago === 'pagado')
-                                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                                                            ✓ Pagado (${{ number_format($order->pagado_clp, 0, ',', '.') }})
-                                                        </span>
-                                                    @elseif ($order->estado_pago === 'parcial')
-                                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                                                            Abono ${{ number_format($order->pagado_clp, 0, ',', '.') }} (Saldo ${{ number_format($order->saldo_pendiente_clp, 0, ',', '.') }})
-                                                        </span>
-                                                    @else
-                                                        <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
-                                                            Pendiente ($0)
-                                                        </span>
-                                                    @endif
-                                                </td>
-                                                <td data-label="Acciones" class="py-3 px-3 text-right">
-                                                    @if ($order->estado === 'reservado')
-                                                        <div class="flex items-center justify-end gap-2">
-                                                            @if ($order->saldo_pendiente_clp > 0)
-                                                                <button
-                                                                    type="button"
-                                                                    wire:click="$dispatch('open-modal', { id: 'modal-abono-{{ $order->id }}' })"
-                                                                    class="text-xs font-medium text-blue-700 underline hover:text-blue-900"
-                                                                >
-                                                                    Abonar
-                                                                </button>
-                                                            @endif
-                                                            <button
-                                                                type="button"
-                                                                wire:click="deliver('{{ $order->id }}')"
-                                                                wire:confirm="¿Confirmas la entrega del producto y salida definitiva del stock?"
-                                                                class="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                                                            >
-                                                                Entregar
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                wire:click="cancel('{{ $order->id }}')"
-                                                                wire:confirm="¿Deseas cancelar esta reserva y devolver las unidades a stock disponible?"
-                                                                class="text-xs text-red-600 hover:text-red-800 underline"
-                                                            >
-                                                                Cancelar
-                                                            </button>
-                                                        </div>
-                                                    @else
-                                                        <span class="text-xs text-gray-400">Completado</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
+    <div class="ct-inv">
+        <div class="ct-inv-bar">
+            <p class="ct-inv-fresh" aria-live="polite">
+                <span wire:loading.remove wire:target="refreshStock">Al día {{ \Illuminate\Support\Carbon::parse($readAt)->timezone('America/Santiago')->format('H:i') }}</span>
+                <span wire:loading wire:target="refreshStock">Actualizando…</span>
+                <button type="button" wire:click="refreshStock" class="ct-inv-icon" aria-label="Actualizar stock" title="Volver a consultar el stock">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M15.5 8A6 6 0 1 0 16 11.5M15.5 8V4M15.5 8h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <span wire:offline class="ct-inv-offline">Sin conexión</span>
+            </p>
+            <div class="ct-inv-actions">
+                <button type="button" wire:click="mountAction('entrada')" class="ct-inv-btn"><span class="ct-inv-full">Registrar compra</span><span class="ct-inv-short">Compra</span></button>
+                <button type="button" wire:click="mountAction('producir')" class="ct-inv-btn">Fabricar</button>
+                <x-filament::dropdown placement="bottom-end" width="xs">
+                    <x-slot name="trigger">
+                        <button type="button" class="ct-inv-btn ct-inv-more" aria-label="Más acciones" title="Más acciones">
+                            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>
+                        </button>
+                    </x-slot>
+                    <div class="ct-inv-menu">
+                        <button type="button" wire:click="mountAction('reservar')">Registrar pedido o reserva<small>Venta por WhatsApp u otro canal que entregas después</small></button>
+                        <button type="button" wire:click="mountAction('ajuste')">Ajustar conteo<small>Merma, rotura o diferencia al contar</small></button>
+                        <button type="button" wire:click="mountAction('apartarChips')">Apartar chips<small>Guardarlos para fabricar acrílicos</small></button>
+                        <button type="button" wire:click="mountAction('producto')" class="is-split">Crear producto</button>
                     </div>
-                @endif
-
-                <!-- ========================================== -->
-                <!-- PESTAÑA 3: PRODUCCIÓN                     -->
-                <!-- ========================================== -->
-                @if ($activeTab === 'produccion')
-                    <div class="space-y-6">
-                        <!-- Estación de Ensamblaje / Receta -->
-                        <div class="rounded-xl border border-ct-line bg-ct-mist p-5">
-                            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                                <div>
-                                    <h3 class="text-base font-bold text-ct-ink">Estación de Producción de Acrílicos con NFC</h3>
-                                    <p class="mt-1 text-xs text-gray-600 max-w-2xl">
-                                        Fórmula de ensamblaje por unidad: <strong>1 Acrílico Base (ACR-BASE) + 1 Chip NFC apartado (NFC-CHIP) + Costo de impresión</strong> = 1 Acrílico Personalizado terminado listo para entrega.
-                                    </p>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        wire:click="mountAction('producir')"
-                                        class="rounded-lg bg-ct-blue px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-95 transition"
-                                    >
-                                        ⚙️ Registrar fabricación
-                                    </button>
-                                    <button
-                                        type="button"
-                                        wire:click="mountAction('apartarChips')"
-                                        class="rounded-lg border border-ct-field bg-white px-3 py-2 text-sm font-medium text-ct-ink hover:bg-gray-50 transition"
-                                    >
-                                        🔒 Apartar chips
-                                    </button>
-                                    <button
-                                        type="button"
-                                        wire:click="mountAction('liberarChips')"
-                                        class="rounded-lg border border-ct-field bg-white px-3 py-2 text-sm font-medium text-ct-ink hover:bg-gray-50 transition"
-                                    >
-                                        🔓 Liberar chips
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Estado de los componentes -->
-                            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                <div class="rounded-lg bg-white p-3 border border-ct-line">
-                                    <span class="text-xs text-gray-500 font-medium">Bases acrílicas sin NFC</span>
-                                    <p class="mt-1 text-xl font-bold text-ct-ink">{{ $production['baseStock'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
-                                    <span class="text-[11px] text-gray-500">Insumo ACR-BASE</span>
-                                </div>
-                                <div class="rounded-lg bg-white p-3 border border-ct-line">
-                                    <span class="text-xs text-blue-700 font-medium">Chips NFC apartados</span>
-                                    <p class="mt-1 text-xl font-bold text-blue-800">{{ $production['chipsApartados'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
-                                    <span class="text-[11px] text-blue-600">Apartados para acrílicos</span>
-                                </div>
-                                <div class="rounded-lg bg-white p-3 border border-ct-line">
-                                    <span class="text-xs text-emerald-700 font-medium">Capacidad inmediata</span>
-                                    <p class="mt-1 text-xl font-bold text-emerald-800">{{ $production['capacidadEnsamblaje'] }} <span class="text-xs font-normal text-gray-500">acrílicos</span></p>
-                                    <span class="text-[11px] text-emerald-600">min(bases, chips apartados)</span>
-                                </div>
-                                <div class="rounded-lg bg-white p-3 border border-ct-line">
-                                    <span class="text-xs text-gray-500 font-medium">Acrílicos terminados listos</span>
-                                    <p class="mt-1 text-xl font-bold text-ct-ink">{{ $production['acrilicosTerminados'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
-                                    <span class="text-[11px] text-gray-500">ACR-PERSONALIZADO en stock</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Historial de producción -->
-                        <div>
-                            <h4 class="text-sm font-semibold text-ct-ink mb-2">Historial de Operaciones de Producción</h4>
-                            @if ($production['movements']->isEmpty())
-                                <p class="text-xs text-gray-500">No se han registrado operaciones de apartado o ensamblaje aún.</p>
-                            @else
-                                <div class="overflow-x-auto rounded-lg border border-ct-line">
-                                    <table class="ct-responsive-table w-full min-w-[650px] text-left text-xs divide-y divide-ct-line">
-                                        <thead class="bg-ct-mist font-semibold text-ct-muted">
-                                            <tr>
-                                                <th class="py-2.5 px-3">Fecha</th>
-                                                <th class="py-2.5 px-3">Operación</th>
-                                                <th class="py-2.5 px-3">Producto</th>
-                                                <th class="py-2.5 px-3 text-right">Variación física</th>
-                                                <th class="py-2.5 px-3 text-right">Apartado producción</th>
-                                                <th class="py-2.5 px-3 text-right">Costo unitario / total</th>
-                                                <th class="py-2.5 px-3">Detalle / Motivo</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-ct-line bg-white">
-                                            @foreach ($production['movements'] as $pm)
-                                                <tr>
-                                                    <td data-label="Fecha" class="py-2 px-3 whitespace-nowrap text-gray-600">{{ substr($pm->created_at, 0, 16) }}</td>
-                                                    <td data-label="Operación" class="py-2 px-3 font-medium">
-                                                        @if ($pm->tipo === 'produccion')
-                                                            <span class="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-emerald-800 font-semibold">✨ Acrílico Fabricado</span>
-                                                        @elseif ($pm->tipo === 'apartado_produccion')
-                                                            <span class="inline-flex items-center rounded bg-blue-50 px-2 py-0.5 text-blue-800 font-semibold">🔒 Chips Apartados</span>
-                                                        @elseif ($pm->tipo === 'liberacion_produccion')
-                                                            <span class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-gray-700">🔓 Chips Liberados</span>
-                                                        @else
-                                                            <span class="inline-flex items-center rounded bg-amber-50 px-2 py-0.5 text-amber-800">Consumo de Insumo</span>
-                                                        @endif
-                                                    </td>
-                                                    <td data-label="Producto" class="py-2 px-3 font-semibold text-ct-ink">{{ $pm->producto_nombre }}</td>
-                                                    <td data-label="Variación física" class="py-2 px-3 text-right font-mono">{{ $pm->cambio_existencia > 0 ? '+'.$pm->cambio_existencia : $pm->cambio_existencia }}</td>
-                                                    <td data-label="Apartado producción" class="py-2 px-3 text-right font-mono text-blue-700">{{ $pm->cambio_reserva_produccion > 0 ? '+'.$pm->cambio_reserva_produccion : $pm->cambio_reserva_produccion }}</td>
-                                                    <td data-label="Costo unitario / total" class="py-2 px-3 text-right font-medium">
-                                                        {{ $pm->costo_clp !== null ? '$'.number_format($pm->costo_clp, 0, ',', '.') : '—' }}
-                                                    </td>
-                                                    <td data-label="Detalle / Motivo" class="py-2 px-3 text-gray-600">{{ $pm->motivo ?: '—' }}</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                @endif
-
-                <!-- ========================================== -->
-                <!-- PESTAÑA 4: HISTORIAL                      -->
-                <!-- ========================================== -->
-                @if ($activeTab === 'historial')
-                    <div class="space-y-4">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <div class="w-full sm:max-w-xs">
-                                <input
-                                    type="search"
-                                    wire:model.live.debounce.500ms="buscar"
-                                    placeholder="Buscar en historial..."
-                                    class="w-full rounded-lg border-ct-field text-sm focus:border-ct-blue focus:ring-ct-blue"
-                                >
-                            </div>
-                            <div class="w-full sm:w-48">
-                                <x-filter-select model="historialTipo" label="Tipo de movimiento de stock" :options="['todos' => 'Tipo: Todos', 'entrada' => 'Entradas / Compras', 'reserva_pedido' => 'Reservas pedidos', 'venta_entregada' => 'Ventas entregadas', 'cancelacion_reserva' => 'Cancelaciones', 'apartado_produccion' => 'Apartados producción', 'liberacion_produccion' => 'Liberaciones producción', 'produccion' => 'Acrílicos fabricados', 'consumo_produccion' => 'Consumo producción', 'ajuste_merma' => 'Mermas / Ajuste (-)', 'ajuste_positivo' => 'Recuento / Ajuste (+)']" />
-                            </div>
-                            <div class="w-full sm:w-40">
-                                <input
-                                    type="date"
-                                    wire:model.live="historialDesde"
-                                    class="w-full rounded-lg border-ct-field text-sm"
-                                    title="Desde fecha"
-                                >
-                            </div>
-                        </div>
-
-                        @if ($movements->isEmpty())
-                            <div class="rounded-xl border border-dashed border-ct-line p-8 text-center text-sm text-gray-500">
-                                No hay movimientos de stock registrados con los filtros aplicados.
-                            </div>
-                        @else
-                            <div class="overflow-x-auto rounded-lg border border-ct-line">
-                                <table class="ct-responsive-table w-full min-w-[760px] text-left text-xs divide-y divide-ct-line">
-                                    <thead class="bg-ct-mist font-semibold uppercase tracking-wider text-ct-muted">
-                                        <tr>
-                                            <th class="py-3 px-3">Fecha y Hora</th>
-                                            <th class="py-3 px-3">Producto</th>
-                                            <th class="py-3 px-3">Tipo de Movimiento</th>
-                                            <th class="py-3 px-3 text-right">Existencia Física</th>
-                                            <th class="py-3 px-3 text-right">Reserva Pedidos</th>
-                                            <th class="py-3 px-3 text-right">Apartado Producción</th>
-                                            <th class="py-3 px-3 text-right">Costo CLP</th>
-                                            <th class="py-3 px-3">Motivo / Documento</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-ct-line bg-white">
-                                        @foreach ($movements as $m)
-                                            <tr class="hover:bg-ct-mist/50 transition-colors">
-                                                <td data-label="Fecha y Hora" class="py-2.5 px-3 whitespace-nowrap text-gray-600">
-                                                    {{ substr($m->created_at, 0, 16) }}
-                                                </td>
-                                                <td data-label="Producto" class="py-2.5 px-3">
-                                                    <span class="font-semibold text-ct-ink">{{ $m->producto_nombre }}</span>
-                                                    <span class="block font-mono text-[11px] text-gray-500">{{ $m->producto_sku }}</span>
-                                                </td>
-                                                <td data-label="Tipo de Movimiento" class="py-2.5 px-3 font-medium">
-                                                    <span class="inline-flex rounded px-2 py-0.5 text-xs font-semibold
-                                                        {{ str_contains($m->tipo, 'entrada') || str_contains($m->tipo, 'positivo') ? 'bg-emerald-50 text-emerald-800' : '' }}
-                                                        {{ str_contains($m->tipo, 'venta') || str_contains($m->tipo, 'produccion') ? 'bg-blue-50 text-blue-800' : '' }}
-                                                        {{ str_contains($m->tipo, 'reserva') ? 'bg-amber-50 text-amber-800' : '' }}
-                                                        {{ str_contains($m->tipo, 'merma') || str_contains($m->tipo, 'cancelacion') ? 'bg-red-50 text-red-800' : '' }}
-                                                    ">
-                                                        {{ str_replace('_', ' ', $m->tipo) }}
-                                                    </span>
-                                                </td>
-                                                <td data-label="Existencia Física" class="py-2.5 px-3 text-right font-mono font-medium {{ $m->cambio_existencia < 0 ? 'text-red-700' : ($m->cambio_existencia > 0 ? 'text-emerald-700' : 'text-gray-400') }}">
-                                                    {{ $m->cambio_existencia > 0 ? '+'.$m->cambio_existencia : ($m->cambio_existencia < 0 ? $m->cambio_existencia : '0') }}
-                                                </td>
-                                                <td data-label="Reserva Pedidos" class="py-2.5 px-3 text-right font-mono {{ $m->cambio_reserva_pedido != 0 ? 'text-amber-800 font-semibold' : 'text-gray-400' }}">
-                                                    {{ $m->cambio_reserva_pedido > 0 ? '+'.$m->cambio_reserva_pedido : ($m->cambio_reserva_pedido < 0 ? $m->cambio_reserva_pedido : '—') }}
-                                                </td>
-                                                <td data-label="Apartado Producción" class="py-2.5 px-3 text-right font-mono {{ $m->cambio_reserva_produccion != 0 ? 'text-blue-800 font-semibold' : 'text-gray-400' }}">
-                                                    {{ $m->cambio_reserva_produccion > 0 ? '+'.$m->cambio_reserva_produccion : ($m->cambio_reserva_produccion < 0 ? $m->cambio_reserva_produccion : '—') }}
-                                                </td>
-                                                <td data-label="Costo CLP" class="py-2.5 px-3 text-right font-medium text-gray-700">
-                                                    {{ $m->costo_clp !== null ? '$'.number_format($m->costo_clp, 0, ',', '.') : 'Pendiente' }}
-                                                </td>
-                                                <td data-label="Motivo / Documento" class="py-2.5 px-3 text-gray-600">
-                                                    {{ $m->motivo ?: '—' }}
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
-                    </div>
-                @endif
+                </x-filament::dropdown>
+                <button type="button" wire:click="createSale" wire:loading.attr="disabled" wire:target="createSale" class="ct-inv-btn is-primary">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                    <span class="ct-inv-full">Registrar venta</span><span class="ct-inv-short">Venta</span>
+                </button>
             </div>
         </div>
-        @if (in_array($activeTab, ['pedidos', 'historial'], true))
-            <nav class="ct-inventory-pagination" aria-label="Paginación de stock">
-                <x-filament::button color="gray" wire:click="$set('stockPage', {{ max(1, $stockPage - 1) }})" :disabled="$stockPage <= 1">Anterior</x-filament::button>
-                <span>Página {{ $stockPage }}</span>
-                <x-filament::button color="gray" wire:click="$set('stockPage', {{ $stockPage + 1 }})" :disabled="! $hasMore">Siguiente</x-filament::button>
-            </nav>
-        @endif
-        @include('filament.components.purchase-history')
+
+        {{-- Estante: cada unidad física es una barra --}}
+        <section class="ct-shelf" aria-labelledby="ct-shelf-title">
+            <h2 id="ct-shelf-title" class="sr-only">Productos en stock</h2>
+            @foreach (['Productos' => $finished, 'Insumos' => $supplies] as $group => $rows)
+                @continue($rows->isEmpty())
+                @if ($group === 'Insumos')
+                    <p class="ct-shelf-group">Insumos para fabricar acrílicos</p>
+                @endif
+                <ul class="ct-shelf-list">
+                    @foreach ($rows as $prod)
+                        @php
+                            $reserved = (int) $prod->reservado_pedidos;
+                            $apart = (int) $prod->reservado_produccion;
+                            $total = (int) $prod->existencia;
+                            $isAcrylic = $prod->sku === 'ACR-PERSONALIZADO';
+                            $priceText = $combos[$prod->sku] ?? ($prod->precio_clp !== null ? '$'.number_format($prod->precio_clp, 0, ',', '.') : ($prod->tipo === 'insumo' ? 'Insumo' : 'Sin precio'));
+                        @endphp
+                        <li wire:key="shelf-{{ $prod->id }}" @class(['ct-shelf-row', 'is-empty' => $prod->libre === 0, 'is-low' => $prod->libre > 0 && $prod->bajo])>
+                            <button type="button" x-on:click="$dispatch('inv-product', '{{ $prod->id }}')" class="ct-shelf-open" aria-label="Ver {{ $prod->nombre }}: {{ $prod->libre }} libres">
+                                <span class="ct-shelf-photo">
+                                    @if ($src = $photo($prod->sku))
+                                        <img src="{{ asset('images/inventory/'.$src) }}" alt="" width="44" height="44" loading="lazy">
+                                    @endif
+                                </span>
+                                <span class="ct-shelf-name">
+                                    <strong>{{ $prod->nombre }}</strong>
+                                    <span>{{ $priceText }}</span>
+                                </span>
+                                <span class="ct-units" aria-hidden="true">
+                                    @if ($total === 0)
+                                        <span class="ct-units-empty">{{ $isAcrylic && $capacity > 0 ? 'Sin unidades listas' : 'Sin unidades' }}</span>
+                                    @elseif ($total <= 60)
+                                        @for ($i = 0; $i < $prod->libre; $i++)<i></i>@endfor
+                                        @for ($i = 0; $i < $reserved; $i++)<i class="is-reserved"></i>@endfor
+                                        @for ($i = 0; $i < $apart; $i++)<i class="is-apart"></i>@endfor
+                                    @else
+                                        <span class="ct-units-scaled">
+                                            <b style="flex: {{ $prod->libre }}"></b>
+                                            <b class="is-reserved" style="flex: {{ $reserved }}"></b>
+                                            <b class="is-apart" style="flex: {{ $apart }}"></b>
+                                        </span>
+                                    @endif
+                                </span>
+                                <span class="ct-shelf-qty">
+                                    <strong>{{ number_format($prod->libre, 0, ',', '.') }}</strong>
+                                    <span>{{ $total > $prod->libre ? 'libres de '.number_format($total, 0, ',', '.') : ($prod->libre === 1 ? 'libre' : 'libres') }}</span>
+                                </span>
+                            </button>
+                            @if ($isAcrylic && $capacity > 0)
+                                <p class="ct-shelf-hint">Con tus insumos puedes fabricar {{ $capacity }}
+                                    <button type="button" wire:click="mountAction('producir')" class="ct-inv-btn is-small">Fabricar</button>
+                                </p>
+                            @elseif ($prod->libre === 0 && $prod->vendible && $prod->tipo !== 'insumo')
+                                <p class="ct-shelf-hint">Sin stock para vender
+                                    <button type="button" wire:click="mountAction('entrada', { producto: '{{ $prod->id }}' })" class="ct-inv-btn is-small">Registrar compra</button>
+                                </p>
+                            @elseif ($prod->bajo)
+                                <p class="ct-shelf-hint is-low">Bajo el mínimo de {{ $prod->minimo }}</p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
+            @if ($products->isEmpty())
+                <div class="ct-inv-empty">
+                    <p>Aún no hay productos.</p>
+                    <button type="button" wire:click="mountAction('producto')" class="ct-inv-btn is-primary">Crear producto</button>
+                </div>
+            @endif
+            <p class="ct-units-legend" aria-hidden="true">
+                <span><i></i>Libre</span>
+                <span><i class="is-reserved"></i>Reservada para un pedido</span>
+                <span><i class="is-apart"></i>Apartada para acrílicos</span>
+            </p>
+        </section>
+
+        <div class="ct-inv-cols">
+            {{-- Por resolver --}}
+            <section class="ct-inv-card ct-todo" aria-labelledby="ct-todo-title">
+                <h2 id="ct-todo-title">Por resolver @if ($pendingCount)<span class="ct-inv-count">{{ $pendingCount }}</span>@endif</h2>
+                @if ($pendingCount === 0)
+                    <p class="ct-todo-empty">Nada pendiente. Las ventas sin confirmar, los pedidos por entregar y las compras por pagar aparecerán aquí.</p>
+                @else
+                    <ul class="ct-todo-list" x-data="{ all: false }">
+                        @foreach ($pending['drafts'] as $draft)
+                            <li wire:key="todo-sale-{{ $draft->id }}" @if ($loop->index >= 3) x-show="all" x-cloak @endif>
+                                <p class="ct-todo-kind">Venta en preparación</p>
+                                <p class="ct-todo-what">{{ $draft->cliente_nombre ?: ($draft->pagina_nombre ?: 'Cliente pendiente') }}</p>
+                                <p class="ct-todo-meta">{{ $draft->unidades > 0 ? $draft->unidades.' '.($draft->unidades == 1 ? 'unidad' : 'unidades').', '.$money((int) $draft->total_clp) : ($draft->pagina_nombre && ! $draft->cliente_nombre ? 'Página creada, sin productos todavía' : 'Sin productos todavía') }}</p>
+                                <div class="ct-todo-acts"><button type="button" wire:click="openSale('{{ $draft->id }}')" class="ct-inv-btn is-small">Continuar</button></div>
+                            </li>
+                        @endforeach
+                        @if ($pending['drafts']->count() > 3)
+                            <li x-show="! all"><button type="button" x-on:click="all = true" class="ct-inv-link">Ver {{ $pending['drafts']->count() - 3 }} ventas en preparación más</button></li>
+                        @endif
+                        @foreach ($pending['orders'] as $order)
+                            <li wire:key="todo-order-{{ $order->id }}">
+                                <p class="ct-todo-kind">Pedido por entregar, {{ $order->canal }}</p>
+                                <p class="ct-todo-what">{{ $order->cliente ?: 'Sin cliente' }}</p>
+                                <p class="ct-todo-meta">{{ $order->cantidad }} × {{ $order->producto_nombre }}, {{ $order->saldo_clp > 0 ? ($order->pagado_clp > 0 ? 'abonó '.$money($order->pagado_clp).' de '.$money($order->total_clp) : 'sin abono, '.$money($order->total_clp)) : 'pagado' }}</p>
+                                <div class="ct-todo-acts">
+                                    <button type="button" wire:click="deliver('{{ $order->id }}')" wire:confirm="¿Entregar {{ $order->cantidad }} × {{ $order->producto_nombre }}? Se descontará del stock." class="ct-inv-btn is-small">Entregar</button>
+                                    <button type="button" wire:click="openOrder('{{ $order->id }}')" class="ct-inv-btn is-small is-quiet">Ver pedido</button>
+                                </div>
+                            </li>
+                        @endforeach
+                        @foreach ($pending['purchases'] as $purchase)
+                            <li wire:key="todo-purchase-{{ $purchase->id }}">
+                                <p class="ct-todo-kind">Compra por pagar</p>
+                                <p class="ct-todo-what">{{ $purchase->cantidad }} × {{ $purchase->producto_nombre }}</p>
+                                <p class="ct-todo-meta">Faltan {{ $money($purchase->costo_total_clp - $purchase->pagado_clp) }}{{ $purchase->proveedor ? ', '.$purchase->proveedor : '' }}</p>
+                                <div class="ct-todo-acts"><button type="button" wire:click="mountAction('pagarCompra', { compra: '{{ $purchase->id }}' })" class="ct-inv-btn is-small">Registrar pago</button></div>
+                            </li>
+                        @endforeach
+                        @foreach ($finished->where('vendible', true)->where('libre', 0) as $out)
+                            <li wire:key="todo-out-{{ $out->id }}">
+                                <p class="ct-todo-kind">Sin stock</p>
+                                <p class="ct-todo-what">{{ $out->nombre }}</p>
+                                <div class="ct-todo-acts">
+                                    @if ($out->sku === 'ACR-PERSONALIZADO' && $capacity > 0)
+                                        <button type="button" wire:click="mountAction('producir')" class="ct-inv-btn is-small">Fabricar</button>
+                                    @else
+                                        <button type="button" wire:click="mountAction('entrada', { producto: '{{ $out->id }}' })" class="ct-inv-btn is-small">Registrar compra</button>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
+            {{-- Movimientos --}}
+            <section class="ct-inv-card ct-feed" aria-labelledby="ct-feed-title">
+                <div class="ct-feed-head">
+                    <h2 id="ct-feed-title">Movimientos</h2>
+                    <label class="ct-feed-search">
+                        <x-heroicon-o-magnifying-glass aria-hidden="true" />
+                        <span class="sr-only">Buscar en movimientos</span>
+                        <input type="search" wire:model.live.debounce.400ms="buscar" placeholder="Buscar cliente, producto o proveedor">
+                    </label>
+                </div>
+                <div class="ct-feed-filters" role="group" aria-label="Tipo de movimiento">
+                    @foreach ($filters as $key => $label)
+                        <button type="button" wire:click="setFilter('{{ $key }}')" @class(['ct-feed-chip', 'is-on' => $filtro === $key]) aria-pressed="{{ $filtro === $key ? 'true' : 'false' }}">{{ $label }}</button>
+                    @endforeach
+                </div>
+                <div wire:loading.class="opacity-60" wire:target="setFilter,buscar,stockPage">
+                    @forelse ($feed['rows']->groupBy(fn ($row) => $dayLabel($row->ocurrido_en)) as $day => $rows)
+                        <p class="ct-feed-day">{{ $day }}</p>
+                        <ul class="ct-feed-list">
+                            @foreach ($rows as $row)
+                                @php
+                                    [$kindLabel, $tone] = $kinds[$row->tipo] ?? ['Movimiento', 'off'];
+                                    $kindLabel = match ($row->estado) {
+                                        'apartado_produccion' => 'Apartado', 'liberacion_produccion' => 'Liberado',
+                                        'rechazada' => 'No concretada', 'cancelacion_pendiente' => 'Por cancelar',
+                                        default => $kindLabel,
+                                    };
+                                    $state = match ($row->tipo.':'.$row->estado) {
+                                        'pedido:reservado' => 'por entregar', 'pedido:cancelado' => 'cancelado',
+                                        'compra:por_pagar' => 'por pagar', 'compra:sin_costo' => 'costo por confirmar',
+                                        default => null,
+                                    };
+                                    $open = match ($row->tipo) {
+                                        'venta' => "openSale('{$row->ref_id}')",
+                                        'pedido' => "openOrder('{$row->ref_id}')",
+                                        default => null,
+                                    };
+                                    $units = (int) $row->unidades;
+                                @endphp
+                                <li wire:key="feed-{{ $row->tipo }}-{{ $row->ref_id }}-{{ $loop->parent->index }}-{{ $loop->index }}">
+                                    <button type="button" @if ($open) wire:click="{{ $open }}" @else x-on:click="$dispatch('inv-product', '{{ $row->ref_id }}')" @endif class="ct-feed-row">
+                                        <time datetime="{{ $row->ocurrido_en }}">{{ \Illuminate\Support\Carbon::parse($row->ocurrido_en)->timezone('America/Santiago')->format('H:i') }}</time>
+                                        <span class="ct-feed-tag is-{{ $tone }}">{{ $kindLabel }}</span>
+                                        <span class="ct-feed-what">
+                                            <strong>{{ $row->titulo }}</strong>
+                                            @if ($row->detalle || $state)
+                                                <span>{{ collect([$row->detalle, $state])->filter()->implode(', ') }}</span>
+                                            @endif
+                                        </span>
+                                        <span @class(['ct-feed-units', 'is-out' => $units < 0, 'is-in' => $units > 0])>{{ $units === 0 ? '' : ($units > 0 ? '+' : '−').abs($units) }}</span>
+                                        <span class="ct-feed-money">{{ $row->monto_clp !== null && (int) $row->monto_clp > 0 ? $money((int) $row->monto_clp) : '' }}</span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @empty
+                        <p class="ct-todo-empty">{{ trim($buscar) !== '' ? 'Nada coincide con «'.$buscar.'». Prueba con otro nombre.' : 'Todavía no hay movimientos de este tipo.' }}</p>
+                    @endforelse
+                </div>
+                @if ($stockPage > 1 || $feed['hasMore'])
+                    <nav class="ct-feed-pages" aria-label="Paginación de movimientos">
+                        <button type="button" wire:click="$set('stockPage', {{ max(1, $stockPage - 1) }})" @disabled($stockPage <= 1) class="ct-inv-btn is-small">Más recientes</button>
+                        <button type="button" wire:click="$set('stockPage', {{ $stockPage + 1 }})" @disabled(! $feed['hasMore']) class="ct-inv-btn is-small">Más antiguos</button>
+                    </nav>
+                @endif
+            </section>
+        </div>
     </div>
+
+    @teleport('body')
+        <div>
+            @foreach ($products as $prod)
+                @include('filament.pages.partials.inventario-producto', ['product' => $prod, 'movements' => $prod->recientes])
+            @endforeach
+            <div class="ct-detail-backdrop ct-inv-wait" wire:loading.flex wire:target="openSale,openOrder,createSale" role="status">
+                <div class="ct-inv-wait-card"><span class="ct-inv-spinner" aria-hidden="true"></span>Abriendo…</div>
+            </div>
+            @if ($orderDetail && $orderDetail['order'])
+                @include('filament.pages.partials.inventario-pedido', ['order' => $orderDetail['order'], 'payments' => $orderDetail['payments']])
+            @elseif ($saleDetail)
+                @include('filament.pages.partials.inventario-venta', $saleDetail)
+            @endif
+        </div>
+    @endteleport
 </x-filament-panels::page>

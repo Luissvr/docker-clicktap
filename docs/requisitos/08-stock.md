@@ -1,11 +1,11 @@
-# 08 — Stock de tarjetas
+# 08 — Inventario (stock, ventas y pedidos)
 Última revisión: 2026-12-12 · Estado: ✅
 
 ## Objetivo
-Controlar productos, compras, pedidos/reservas, chips apartados y producción de acrílicos, con costos y stock siempre trazables.
+Controlar en una sola vista, **Inventario**, los productos, las compras, las ventas de terreno, los pedidos o reservas, los chips apartados y la fabricación de acrílicos, con costos y stock siempre trazables. Reemplaza las antiguas vistas Stock de tarjetas (con sus pestañas Inventario, Pedidos y reservas, Producción e Historial) y Ventas.
 
 ## Actores
-Administrador. Fachada: `BusinessLedger`.
+Administrador. Fachadas: `BusinessLedger` (operaciones) e `InventoryBoard` (lecturas de la vista).
 
 ## Requisitos
 | ID | El sistema debe… | Estado | Verificación |
@@ -21,10 +21,19 @@ Administrador. Fachada: `BusinessLedger`.
 | STK-09 | Apartar chips para producción una sola vez, liberarlos a venta libre y registrar acrílicos terminados consumiendo 1 acrílico base + 1 chip apartado por unidad, con costo de impresión opcional (pagado o pendiente). | ✅ | BusinessLedgerTest: chips_are_aparted_once_and_acrylic_production_carries_real_costs |
 | STK-10 | Ajustar inventario con sentido y motivo obligatorios (conteo, defecto, rotura), actualizando stock y movimientos. | ✅ | BusinessLedgerTest: inventory_adjustments_require_reason_and_update_stock_and_movements |
 | STK-11 | Cargar el inventario inicial (50 tarjetas, 20 acrílicos, 50 chips, 20 reservados). | ✅ | BusinessLedgerTest: load_initial_inventory_sets_up_exact_50_cards_20_acrylics_and_50_chips_with_20_earmarked (cifras por conciliar) |
-| STK-12 | Buscar en compras, pedidos y movimientos antiguos antes de paginar; paginar de a 25; conservar los filtros al cambiar de sección. | ✅ | StockPurchasesTest: search_reaches_old_purchases_orders_and_movements_before_pagination, stock_filters_survive_switching_sections |
-| STK-13 | Reutilizar lecturas en caché (20 s) y invalidarlas tras una compra. La lectura se guarda serializada y se restaura permitiendo solo colecciones y filas de consulta, porque las cachés rechazan objetos (`cache.serializable_classes`); si algo no se puede restaurar, se vuelve a leer en vez de fallar. | ✅ | StockPurchasesTest: cached_reads_are_reused_and_invalidated_after_a_purchase; InventoryReadCacheTest |
-| STK-14 | Mostrar una alerta visible cuando el stock cae bajo el mínimo. | 🟡 | Se captura el mínimo; la alerta no está verificada. |
-| STK-15 | Abrir las pantallas de Stock y Contabilidad en el panel. | ✅ | AdminUiTest: stock_tarjetas_and_contabilidad_screens_load_in_admin_panel |
+| STK-12 | Paginar Movimientos de a 25, buscar en los registros antiguos antes de paginar y conservar el filtro y la búsqueda al volver a la vista. | ✅ | InventarioTest: movements_page_by_25_and_search_reaches_older_rows_before_paging; StockPurchasesTest: stock_filters_survive_switching_sections, search_reaches_old_purchases_orders_and_movements_before_pagination |
+| STK-13 | Reutilizar lecturas en caché (60 s) y invalidarlas tras cada operación. La lectura se guarda serializada y se restaura permitiendo solo colecciones y filas de consulta, porque las cachés rechazan objetos (`cache.serializable_classes`); si algo no se puede restaurar, se vuelve a leer en vez de fallar. | ✅ | StockPurchasesTest: cached_reads_are_reused_and_invalidated_after_a_purchase; InventoryReadCacheTest |
+| STK-14 | Mostrar en el estante «Bajo el mínimo de N» y la cifra en ámbar cuando las unidades libres llegan al mínimo de aviso. | ✅ | InventarioTest: price_and_low_stock_alert_are_edited_from_the_product_detail |
+| STK-15 | Abrir Inventario y Contabilidad en el panel; el menú muestra «Inventario» y ya no «Stock de tarjetas» ni «Ventas». | ✅ | AdminUiTest: stock_tarjetas_and_contabilidad_screens_load_in_admin_panel, sidebar_displays_flat_navigation_without_removed_screens |
+| STK-16 | Mostrar el estante: cada producto con su foto, precios de combo y una barra por unidad física (libre, reservada para un pedido o apartada para acrílicos; proporcional sobre 60 unidades), las libres en grande y los insumos agrupados aparte. | ✅ | InventarioTest: shelf_pending_list_and_single_feed_show_stock_sales_orders_and_purchases |
+| STK-17 | Reunir en «Por resolver» las ventas en preparación (con el nombre de su página si aún no hay cliente), los pedidos por entregar, las compras por pagar y los productos sin stock, cada uno con su acción directa (Continuar, Entregar, Registrar pago, Registrar compra o Fabricar). | ✅ | InventarioTest: shelf_pending_list_and_single_feed_show_stock_sales_orders_and_purchases |
+| STK-18 | Reunir en un solo registro «Movimientos» las ventas, pedidos, compras, fabricación y ajustes por día, con filtros por tipo y búsqueda por cliente, producto o proveedor; cada fila muestra su efecto en unidades y en dinero y abre el detalle de la venta, del pedido o del producto. | ✅ | InventarioTest: shelf_pending_list_and_single_feed_show_stock_sales_orders_and_purchases; StockPurchasesTest: product_purchase_and_payment_flow_records_stock_and_cash_once |
+| STK-19 | Fabricar acrílicos desde una herramienta que muestra la receta y el máximo posible, y apartar en el mismo paso los chips libres que falten; si no alcanza, no cambia nada. | ✅ | InventarioTest: fabricating_sets_aside_missing_chips_in_the_same_step |
+| STK-20 | Editar el precio de venta y el mínimo de aviso desde la ficha del producto, que también muestra el desglose del stock, sus herramientas y sus últimos movimientos. | ✅ | InventarioTest: price_and_low_stock_alert_are_edited_from_the_product_detail |
+| STK-21 | Desde el detalle de un pedido, registrar abonos (sin superar el saldo), devolver lo abonado, cancelarlo y entregarlo. | ✅ | InventarioTest: the_order_modal_takes_payments_refunds_cancels_and_delivers |
+| STK-22 | Redirigir las direcciones antiguas `/admin/ventas` (con su `?venta=`) y `/admin/stock-tarjetas` a Inventario. | ✅ | InventarioTest: old_sales_and_stock_addresses_lead_to_the_inventory |
+| STK-23 | Mostrar la vista en móvil con el estante apilado y las acciones Compra, Fabricar, Más y Venta fijas abajo. | 🟡 | Manual (revisado a 1440 y 375 px el 2026-12-12). |
+| STK-24 | Abrir la ficha de un producto al instante, sin consultar al servidor; al abrir un pedido o una venta, mostrar «Abriendo…» mientras carga; los formularios de acción se abren por delante del detalle. | 🟡 | Manual. |
 
 ## Reglas de negocio
 - Toda operación lleva clave de idempotencia.
@@ -32,4 +41,6 @@ Administrador. Fachada: `BusinessLedger`.
 - Un costo desconocido es «desconocido», no cero.
 
 ## Limitaciones y pendientes
-Conciliar cifras iniciales (STK-11); alerta de stock mínimo (STK-14); refactor de `BusinessLedger` por áreas (PEN-09).
+Conciliar cifras iniciales (STK-11); refactor de `BusinessLedger` por áreas (PEN-09).
+
+Con Supabase remoto (unos 200 ms por consulta), cargar la vista tarda varios segundos la primera vez, y abrir un pedido o una venta vuelve a leer lo que haya salido de la caché (60 s). La ficha de producto no consulta al servidor.

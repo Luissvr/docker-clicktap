@@ -15,7 +15,7 @@ Documento vivo. Cada funcionalidad tiene su propio archivo con requisitos numera
 | [05-publicacion.md](05-publicacion.md) | PUB | Publicación, retiro y seguimiento (GitHub + Cloudflare) | ✅ / 🟡 sin verificar en real |
 | [06-albumes.md](06-albumes.md) | ALB | Álbumes de páginas | ✅ / 🟡 sincronización |
 | [07-ventas.md](07-ventas.md) | VEN | Ventas en terreno: tarjetas Google NFC / NFC + QR y acrílico | ✅ |
-| [08-stock.md](08-stock.md) | STK | Stock, compras, pedidos y acrílicos | ✅ |
+| [08-stock.md](08-stock.md) | STK | Inventario: stock, ventas, pedidos, compras y fabricación en una vista | ✅ |
 | [09-contabilidad.md](09-contabilidad.md) | CON | Documentos tributarios, libros, IVA y F29, caja | ✅ / 🟡 |
 | [10-catalogo-y-sincronizacion.md](10-catalogo-y-sincronizacion.md) | CAT | Doble origen de datos y sincronización | ✅ |
 | [11-prospeccion-de-rutas.md](11-prospeccion-de-rutas.md) | RUT | Prospección de rutas desde Google Maps | ✅ |
