@@ -21,4 +21,4 @@ Dejar documentado cómo se levanta el sistema y qué procesos y comandos lo sost
 - Las rutas web son `/` (redirige a `/admin`), `/up` (chequeo de salud), `/preview/{slug}` (autenticada) y `/media/page-logo/{pagina}/{version}`.
 
 ## Limitaciones y pendientes
-Todo corre en el PC del administrador; no hay acceso remoto ni CI (PEN-12, PEN-13).
+Hoy todo corre en el PC del administrador y no hay CI (PEN-12). El paso a un VPS con acceso remoto por Cloudflare Tunnel está preparado en el módulo 15.

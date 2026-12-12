@@ -16,7 +16,6 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-09 | Refactor de `BusinessLedger` (~850 líneas) | Dividir en Inventario, Compras, Catálogo y Publicación. | 08 |
 | PEN-10 | Conciliación contable formal y reportes | Cobro de mantención mensual (`cobros`) sin uso. | 09 |
 | PEN-12 | Integración continua | No hay flujos de trabajo; `quality:pages` se ejecuta a mano. | 13 |
-| PEN-13 | Alojamiento siempre disponible y acceso móvil remoto | Cloudflare Tunnel + Access o nube. | 13 |
 | PEN-14 | Vista previa pública Astro de borradores | Sin ruta pública hoy. | 05 |
 | PEN-15 | Benchmarks de rendimiento | p50/p95 con 100, 1.000 y 10.000 páginas; separar el sondeo del resumen. | 13 |
 | PEN-16 | Validación en móvil físico | Acciones táctiles, pagos y stock, zoom y teclado. | 03 / 08 |
@@ -25,3 +24,5 @@ Cuando algo de esta lista se construya, **se mueve a su módulo** con requisitos
 | PEN-19 | Corregir el salto a la pestaña «Enlaces» al aplicar una investigación | | 12 |
 | PEN-20 | Reducir la latencia de la lista de candidatos (~10–14 s) | | 12 |
 | PEN-22 | Homónimo de otra ciudad en las sugerencias de Brave | «Casa Minga» (Concepción) recibió «Casa Galería Café \| Bogotá». Hoy el administrador lo ve en la vista previa (INV-37); falta además descartar automáticamente resultados cuya ubicación sea otra ciudad. | 12 (INV-30) |
+| PEN-23 | Regenerar `src/package-lock.json` | npm 11.21 o superior lo rechaza (falta el par implícito `react` de dependencias opcionales de `@laravel/multiplex`); mientras tanto la imagen de producción fija Node 24.13.0. Es un cambio de dependencias: requiere aprobación. | 15 |
+| PEN-24 | Retirar la sincronización con Supabase | Tras unos días estables en el VPS: quitar el catálogo local, la conexión y los comandos de Supabase (`docker-compose.supabase.yml`, `CatalogConnection`, `sync-local-catalog`, `migrate-logos-to-supabase`) y actualizar CLAUDE.md (dos archivos de Compose y `AUTH_DB_CONNECTION` en las pruebas). | 10 / 15 |
