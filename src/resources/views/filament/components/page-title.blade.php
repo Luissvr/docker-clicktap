@@ -13,7 +13,9 @@
             : $resource::getUrl('index');
         $headerHeading = match (true) {
             $this instanceof \Filament\Resources\Pages\EditRecord => 'Editar ' . $resource::getModelLabel(),
-            $this instanceof \Filament\Resources\Pages\CreateRecord => 'Crear ' . $resource::getModelLabel(),
+            $this instanceof \Filament\Resources\Pages\CreateRecord => $heading !== __('filament-panels::resources/pages/create-record.title', ['label' => $resource::getTitleCaseModelLabel()])
+                ? $heading
+                : 'Crear ' . $resource::getModelLabel(),
             $this instanceof \Filament\Resources\Pages\ViewRecord => 'Ver ' . $resource::getModelLabel(),
             default => ucfirst($resource::getPluralModelLabel()),
         };

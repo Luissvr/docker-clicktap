@@ -6,18 +6,22 @@
 
     $name = filament()->getUserName($user);
     $words = preg_split('/\s+/', trim($name));
-    $userInitials = count($words) >= 2 
+    $userInitials = count($words) >= 2
         ? mb_strtoupper(mb_substr($words[0], 0, 1) . mb_substr($words[1], 0, 1))
         : mb_strtoupper(mb_substr($name, 0, 2));
     $logoutUrl = filament()->getLogoutUrl();
 @endphp
 
-<div class="fi-sidebar-footer border-t border-[#242820] bg-[#101010] p-2.5">
+<div class="fi-sidebar-footer">
     <button
         type="button"
         class="ct-sidebar-toggle"
         x-data="{}"
-        x-on:click="$store.sidebar.isOpen ? $store.sidebar.close() : $store.sidebar.open()"
+        x-on:click="
+            document.documentElement.classList.add('ct-sidebar-animating');
+            setTimeout(() => document.documentElement.classList.remove('ct-sidebar-animating'), 520);
+            $store.sidebar.isOpen ? $store.sidebar.close() : $store.sidebar.open()
+        "
         x-bind:aria-expanded="$store.sidebar.isOpen.toString()"
         x-bind:aria-label="$store.sidebar.isOpen ? 'Contraer menú' : 'Desplegar menú'"
         x-bind:title="$store.sidebar.isOpen ? 'Contraer menú' : 'Desplegar menú'"
@@ -30,33 +34,27 @@
         <x-slot name="trigger">
             <button
                 type="button"
-                class="flex w-full items-center gap-x-3 rounded-lg p-1.5 text-left transition hover:bg-[#1C2018] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B6FF00]"
+                class="ct-user-button"
                 x-bind:class="$store.sidebar.isOpen ? 'justify-start' : 'justify-center'"
                 title="{{ $name }} ({{ $user->email }})"
             >
-                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#29341C] text-xs font-bold text-[#C8FF75] ring-1 ring-[#41483A]">
-                    {{ $userInitials }}
-                </div>
+                <span class="ct-user-avatar">{{ $userInitials }}</span>
 
-                <div
+                <span
                     x-show="$store.sidebar.isOpen"
                     x-transition:enter="lg:transition lg:delay-100"
                     x-transition:enter-start="opacity-0"
                     x-transition:enter-end="opacity-100"
                     class="min-w-0 flex-1"
                 >
-                    <p class="truncate text-xs font-semibold text-white">
-                        {{ $name }}
-                    </p>
-                    <p class="truncate text-[11px] text-[#B9C4AD]">
-                        Sesión activa
-                    </p>
-                </div>
+                    <span class="ct-user-name block truncate">{{ $name }}</span>
+                    <span class="ct-user-state block truncate">Sesión activa</span>
+                </span>
 
                 <x-filament::icon
                     icon="heroicon-m-ellipsis-vertical"
                     x-show="$store.sidebar.isOpen"
-                    class="h-5 w-5 shrink-0 text-[#8C9681]"
+                    class="ct-user-more"
                 />
             </button>
         </x-slot>

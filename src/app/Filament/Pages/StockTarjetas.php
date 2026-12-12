@@ -24,6 +24,8 @@ class StockTarjetas extends Page
 
     protected static ?string $navigationLabel = 'Stock de tarjetas';
 
+    protected static ?string $navigationGroup = 'Administración';
+
     protected static ?string $title = 'Stock de tarjetas';
 
     protected static ?int $navigationSort = 6;

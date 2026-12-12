@@ -16,6 +16,7 @@ Administrador (usuario con `activo = true`), socio (alta por consola).
 | ACC-04 | Mostrar en la barra superior el estado de conexión: worker de publicación y, según el modo, la sincronización con Supabase o la base de datos del servidor (con aviso si no responde). | ✅ | PublicacionesSitioTest: connection_button_shows_the_queue_and_worker_signal, connection_button_level_follows_worker_queue_and_failures; OwnDatabaseModeTest |
 | ACC-05 | Ofrecer cerrar sesión y ver el perfil desde el pie del menú lateral. | 🟡 | Manual. |
 | ACC-06 | Usar el mismo panel Filament para el resumen y las pantallas de contenido, con navegación plana. | ✅ | AdminUiTest: dashboard_uses_the_same_filament_panel_as_content_screens, sidebar_displays_flat_navigation_without_removed_screens |
+| ACC-08 | Usar la identidad visual celeste de clicktap.app (azul #1559EE, tinta #141821), con la marca «clicktap.» que se contrae a «c.», menú lateral animado agrupado en Operación y Administración, y el cajón cerrado al cargar en móvil. | ✅ / 🟡 | AdminUiTest: theme_css_uses_the_clicktap_celeste_palette_and_sidebar_rules, sidebar_displays_flat_navigation_without_removed_screens; animación y móvil, manual. |
 | ACC-07 | Registrar qué socio hizo cada cambio compartido. | ✅ | SharedCatalogTest: partners_share_clients_and_locales_and_changes_record_the_actor |
 
 ## Reglas de negocio

@@ -34,6 +34,8 @@ class PublicacionesSitio extends Page
 
     protected static ?string $navigationLabel = 'Páginas';
 
+    protected static ?string $navigationGroup = 'Operación';
+
     protected static ?string $title = 'Páginas';
 
     protected static ?string $slug = 'publicaciones-sitio';

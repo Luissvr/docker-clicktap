@@ -106,7 +106,7 @@
                                     type="search"
                                     wire:model.live.debounce.500ms="buscar"
                                     placeholder="Buscar pedido, cliente, canal..."
-                                    class="w-full rounded-lg border-[#8C9681] text-sm focus:border-[#375500] focus:ring-[#375500]"
+                                    class="w-full rounded-lg border-ct-field text-sm focus:border-ct-blue focus:ring-ct-blue"
                                 >
                             </div>
                             <div class="w-full sm:w-40">
@@ -118,13 +118,13 @@
                         </div>
 
                         @if ($orders->isEmpty())
-                            <div class="rounded-xl border border-dashed border-[#DCE0D5] p-8 text-center text-sm text-gray-500">
+                            <div class="rounded-xl border border-dashed border-ct-line p-8 text-center text-sm text-gray-500">
                                 No hay pedidos registrados con los filtros seleccionados.
                             </div>
                         @else
-                            <div class="overflow-x-auto rounded-lg border border-[#DCE0D5]">
-                                <table class="ct-responsive-table w-full min-w-[820px] text-left text-sm divide-y divide-[#DCE0D5]">
-                                    <thead class="bg-[#F6F7F5] text-xs font-semibold uppercase tracking-wider text-[#596052]">
+                            <div class="overflow-x-auto rounded-lg border border-ct-line">
+                                <table class="ct-responsive-table w-full min-w-[820px] text-left text-sm divide-y divide-ct-line">
+                                    <thead class="bg-ct-mist text-xs font-semibold uppercase tracking-wider text-ct-muted">
                                         <tr>
                                             <th class="py-3 px-3">Fecha</th>
                                             <th class="py-3 px-3">Producto / Cantidad</th>
@@ -135,9 +135,9 @@
                                             <th class="py-3 px-3 text-right">Acciones</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-[#DCE0D5] bg-white">
+                                    <tbody class="divide-y divide-ct-line bg-white">
                                         @foreach ($orders as $order)
-                                            <tr class="hover:bg-[#F6F7F5]/50 transition-colors">
+                                            <tr class="hover:bg-ct-mist/50 transition-colors">
                                                 <td data-label="Fecha" class="py-3 px-3 whitespace-nowrap text-xs text-gray-600">
                                                     {{ substr($order->created_at, 0, 10) }}
                                                     @if ($order->reservado_hasta)
@@ -145,11 +145,11 @@
                                                     @endif
                                                 </td>
                                                 <td data-label="Producto / Cantidad" class="py-3 px-3">
-                                                    <span class="font-semibold text-[#101010]">{{ $order->producto_nombre }}</span>
+                                                    <span class="font-semibold text-ct-ink">{{ $order->producto_nombre }}</span>
                                                     <span class="block text-xs text-gray-500">Cantidad: <strong>{{ $order->cantidad }}</strong> × ${{ number_format($order->precio_unitario_clp, 0, ',', '.') }}</span>
                                                 </td>
                                                 <td data-label="Cliente &amp; Canal" class="py-3 px-3">
-                                                    <span class="font-medium text-[#101010]">{{ $order->cliente ?: 'Venta directa' }}</span>
+                                                    <span class="font-medium text-ct-ink">{{ $order->cliente ?: 'Venta directa' }}</span>
                                                     <span class="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 uppercase font-mono ml-1">
                                                         {{ $order->canal }}
                                                     </span>
@@ -157,7 +157,7 @@
                                                         <span class="block text-xs text-gray-500">Ref: {{ $order->referencia_externa }}</span>
                                                     @endif
                                                 </td>
-                                                <td data-label="Total CLP" class="py-3 px-3 text-right font-semibold text-[#101010]">
+                                                <td data-label="Total CLP" class="py-3 px-3 text-right font-semibold text-ct-ink">
                                                     ${{ number_format($order->total_clp, 0, ',', '.') }}
                                                 </td>
                                                 <td data-label="Estado Pedido" class="py-3 px-3 text-center">
@@ -232,10 +232,10 @@
                 @if ($activeTab === 'produccion')
                     <div class="space-y-6">
                         <!-- Estación de Ensamblaje / Receta -->
-                        <div class="rounded-xl border border-[#DCE0D5] bg-[#F6F7F5] p-5">
+                        <div class="rounded-xl border border-ct-line bg-ct-mist p-5">
                             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                                 <div>
-                                    <h3 class="text-base font-bold text-[#101010]">Estación de Producción de Acrílicos con NFC</h3>
+                                    <h3 class="text-base font-bold text-ct-ink">Estación de Producción de Acrílicos con NFC</h3>
                                     <p class="mt-1 text-xs text-gray-600 max-w-2xl">
                                         Fórmula de ensamblaje por unidad: <strong>1 Acrílico Base (ACR-BASE) + 1 Chip NFC apartado (NFC-CHIP) + Costo de impresión</strong> = 1 Acrílico Personalizado terminado listo para entrega.
                                     </p>
@@ -244,21 +244,21 @@
                                     <button
                                         type="button"
                                         wire:click="mountAction('producir')"
-                                        class="rounded-lg bg-[#B6FF00] px-4 py-2 text-sm font-semibold text-[#101010] shadow-sm hover:brightness-95 transition"
+                                        class="rounded-lg bg-ct-blue px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-95 transition"
                                     >
                                         ⚙️ Registrar fabricación
                                     </button>
                                     <button
                                         type="button"
                                         wire:click="mountAction('apartarChips')"
-                                        class="rounded-lg border border-[#8C9681] bg-white px-3 py-2 text-sm font-medium text-[#101010] hover:bg-gray-50 transition"
+                                        class="rounded-lg border border-ct-field bg-white px-3 py-2 text-sm font-medium text-ct-ink hover:bg-gray-50 transition"
                                     >
                                         🔒 Apartar chips
                                     </button>
                                     <button
                                         type="button"
                                         wire:click="mountAction('liberarChips')"
-                                        class="rounded-lg border border-[#8C9681] bg-white px-3 py-2 text-sm font-medium text-[#101010] hover:bg-gray-50 transition"
+                                        class="rounded-lg border border-ct-field bg-white px-3 py-2 text-sm font-medium text-ct-ink hover:bg-gray-50 transition"
                                     >
                                         🔓 Liberar chips
                                     </button>
@@ -267,24 +267,24 @@
 
                             <!-- Estado de los componentes -->
                             <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                <div class="rounded-lg bg-white p-3 border border-[#DCE0D5]">
+                                <div class="rounded-lg bg-white p-3 border border-ct-line">
                                     <span class="text-xs text-gray-500 font-medium">Bases acrílicas sin NFC</span>
-                                    <p class="mt-1 text-xl font-bold text-[#101010]">{{ $production['baseStock'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
+                                    <p class="mt-1 text-xl font-bold text-ct-ink">{{ $production['baseStock'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
                                     <span class="text-[11px] text-gray-500">Insumo ACR-BASE</span>
                                 </div>
-                                <div class="rounded-lg bg-white p-3 border border-[#DCE0D5]">
+                                <div class="rounded-lg bg-white p-3 border border-ct-line">
                                     <span class="text-xs text-blue-700 font-medium">Chips NFC apartados</span>
                                     <p class="mt-1 text-xl font-bold text-blue-800">{{ $production['chipsApartados'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
                                     <span class="text-[11px] text-blue-600">Apartados para acrílicos</span>
                                 </div>
-                                <div class="rounded-lg bg-white p-3 border border-[#DCE0D5]">
+                                <div class="rounded-lg bg-white p-3 border border-ct-line">
                                     <span class="text-xs text-emerald-700 font-medium">Capacidad inmediata</span>
                                     <p class="mt-1 text-xl font-bold text-emerald-800">{{ $production['capacidadEnsamblaje'] }} <span class="text-xs font-normal text-gray-500">acrílicos</span></p>
                                     <span class="text-[11px] text-emerald-600">min(bases, chips apartados)</span>
                                 </div>
-                                <div class="rounded-lg bg-white p-3 border border-[#DCE0D5]">
+                                <div class="rounded-lg bg-white p-3 border border-ct-line">
                                     <span class="text-xs text-gray-500 font-medium">Acrílicos terminados listos</span>
-                                    <p class="mt-1 text-xl font-bold text-[#101010]">{{ $production['acrilicosTerminados'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
+                                    <p class="mt-1 text-xl font-bold text-ct-ink">{{ $production['acrilicosTerminados'] }} <span class="text-xs font-normal text-gray-500">uds.</span></p>
                                     <span class="text-[11px] text-gray-500">ACR-PERSONALIZADO en stock</span>
                                 </div>
                             </div>
@@ -292,13 +292,13 @@
 
                         <!-- Historial de producción -->
                         <div>
-                            <h4 class="text-sm font-semibold text-[#101010] mb-2">Historial de Operaciones de Producción</h4>
+                            <h4 class="text-sm font-semibold text-ct-ink mb-2">Historial de Operaciones de Producción</h4>
                             @if ($production['movements']->isEmpty())
                                 <p class="text-xs text-gray-500">No se han registrado operaciones de apartado o ensamblaje aún.</p>
                             @else
-                                <div class="overflow-x-auto rounded-lg border border-[#DCE0D5]">
-                                    <table class="ct-responsive-table w-full min-w-[650px] text-left text-xs divide-y divide-[#DCE0D5]">
-                                        <thead class="bg-[#F6F7F5] font-semibold text-[#596052]">
+                                <div class="overflow-x-auto rounded-lg border border-ct-line">
+                                    <table class="ct-responsive-table w-full min-w-[650px] text-left text-xs divide-y divide-ct-line">
+                                        <thead class="bg-ct-mist font-semibold text-ct-muted">
                                             <tr>
                                                 <th class="py-2.5 px-3">Fecha</th>
                                                 <th class="py-2.5 px-3">Operación</th>
@@ -309,7 +309,7 @@
                                                 <th class="py-2.5 px-3">Detalle / Motivo</th>
                                             </tr>
                                         </thead>
-                                        <tbody class="divide-y divide-[#DCE0D5] bg-white">
+                                        <tbody class="divide-y divide-ct-line bg-white">
                                             @foreach ($production['movements'] as $pm)
                                                 <tr>
                                                     <td data-label="Fecha" class="py-2 px-3 whitespace-nowrap text-gray-600">{{ substr($pm->created_at, 0, 16) }}</td>
@@ -324,7 +324,7 @@
                                                             <span class="inline-flex items-center rounded bg-amber-50 px-2 py-0.5 text-amber-800">Consumo de Insumo</span>
                                                         @endif
                                                     </td>
-                                                    <td data-label="Producto" class="py-2 px-3 font-semibold text-[#101010]">{{ $pm->producto_nombre }}</td>
+                                                    <td data-label="Producto" class="py-2 px-3 font-semibold text-ct-ink">{{ $pm->producto_nombre }}</td>
                                                     <td data-label="Variación física" class="py-2 px-3 text-right font-mono">{{ $pm->cambio_existencia > 0 ? '+'.$pm->cambio_existencia : $pm->cambio_existencia }}</td>
                                                     <td data-label="Apartado producción" class="py-2 px-3 text-right font-mono text-blue-700">{{ $pm->cambio_reserva_produccion > 0 ? '+'.$pm->cambio_reserva_produccion : $pm->cambio_reserva_produccion }}</td>
                                                     <td data-label="Costo unitario / total" class="py-2 px-3 text-right font-medium">
@@ -352,7 +352,7 @@
                                     type="search"
                                     wire:model.live.debounce.500ms="buscar"
                                     placeholder="Buscar en historial..."
-                                    class="w-full rounded-lg border-[#8C9681] text-sm focus:border-[#375500] focus:ring-[#375500]"
+                                    class="w-full rounded-lg border-ct-field text-sm focus:border-ct-blue focus:ring-ct-blue"
                                 >
                             </div>
                             <div class="w-full sm:w-48">
@@ -362,20 +362,20 @@
                                 <input
                                     type="date"
                                     wire:model.live="historialDesde"
-                                    class="w-full rounded-lg border-[#8C9681] text-sm"
+                                    class="w-full rounded-lg border-ct-field text-sm"
                                     title="Desde fecha"
                                 >
                             </div>
                         </div>
 
                         @if ($movements->isEmpty())
-                            <div class="rounded-xl border border-dashed border-[#DCE0D5] p-8 text-center text-sm text-gray-500">
+                            <div class="rounded-xl border border-dashed border-ct-line p-8 text-center text-sm text-gray-500">
                                 No hay movimientos de stock registrados con los filtros aplicados.
                             </div>
                         @else
-                            <div class="overflow-x-auto rounded-lg border border-[#DCE0D5]">
-                                <table class="ct-responsive-table w-full min-w-[760px] text-left text-xs divide-y divide-[#DCE0D5]">
-                                    <thead class="bg-[#F6F7F5] font-semibold uppercase tracking-wider text-[#596052]">
+                            <div class="overflow-x-auto rounded-lg border border-ct-line">
+                                <table class="ct-responsive-table w-full min-w-[760px] text-left text-xs divide-y divide-ct-line">
+                                    <thead class="bg-ct-mist font-semibold uppercase tracking-wider text-ct-muted">
                                         <tr>
                                             <th class="py-3 px-3">Fecha y Hora</th>
                                             <th class="py-3 px-3">Producto</th>
@@ -387,14 +387,14 @@
                                             <th class="py-3 px-3">Motivo / Documento</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-[#DCE0D5] bg-white">
+                                    <tbody class="divide-y divide-ct-line bg-white">
                                         @foreach ($movements as $m)
-                                            <tr class="hover:bg-[#F6F7F5]/50 transition-colors">
+                                            <tr class="hover:bg-ct-mist/50 transition-colors">
                                                 <td data-label="Fecha y Hora" class="py-2.5 px-3 whitespace-nowrap text-gray-600">
                                                     {{ substr($m->created_at, 0, 16) }}
                                                 </td>
                                                 <td data-label="Producto" class="py-2.5 px-3">
-                                                    <span class="font-semibold text-[#101010]">{{ $m->producto_nombre }}</span>
+                                                    <span class="font-semibold text-ct-ink">{{ $m->producto_nombre }}</span>
                                                     <span class="block font-mono text-[11px] text-gray-500">{{ $m->producto_sku }}</span>
                                                 </td>
                                                 <td data-label="Tipo de Movimiento" class="py-2.5 px-3 font-medium">

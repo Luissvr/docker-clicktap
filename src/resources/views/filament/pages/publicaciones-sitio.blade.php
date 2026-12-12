@@ -32,21 +32,21 @@
         }
     }" x-on:album-created.window="albumFormOpen = false" x-on:keydown.escape.window="albumsOpen = false">
         <div class="ct-status-cards" aria-label="Resumen de páginas">
-            <button type="button" wire:click="toggleFilter('sold')" aria-pressed="{{ $filter === 'sold' ? 'true' : 'false' }}" @class(['rounded-xl border border-[#BBD69B] bg-[#F2F9E9] p-4 text-left', 'ring-2 ring-[#5B8F00] ring-offset-2' => $filter === 'sold'])>
-                <span class="block text-xs font-semibold uppercase tracking-wide text-[#375500]">Vendidas</span>
-                <strong class="mt-1 block text-2xl text-[#101010]">{{ $counts['sold'] }}</strong>
+            <button type="button" wire:click="toggleFilter('sold')" aria-pressed="{{ $filter === 'sold' ? 'true' : 'false' }}" @class(['rounded-xl border border-ct-blue-line bg-ct-wash p-4 text-left', 'ring-2 ring-ct-blue ring-offset-2' => $filter === 'sold'])>
+                <span class="block text-xs font-semibold uppercase tracking-wide text-ct-blue">Vendidas</span>
+                <strong class="mt-1 block text-2xl text-ct-ink">{{ $counts['sold'] }}</strong>
             </button>
             <button type="button" wire:click="toggleFilter('for_sale')" aria-pressed="{{ $filter === 'for_sale' ? 'true' : 'false' }}" @class(['rounded-xl border border-[#EACB77] bg-[#FFF8DE] p-4 text-left', 'ring-2 ring-[#D59A00] ring-offset-2' => $filter === 'for_sale'])>
                 <span class="block text-xs font-semibold uppercase tracking-wide text-[#854D0E]">Por vender</span>
-                <strong class="mt-1 block text-2xl text-[#101010]">{{ $counts['for_sale'] }}</strong>
+                <strong class="mt-1 block text-2xl text-ct-ink">{{ $counts['for_sale'] }}</strong>
             </button>
             <button type="button" wire:click="toggleFilter('rejected')" aria-pressed="{{ $filter === 'rejected' ? 'true' : 'false' }}" @class(['rounded-xl border border-[#E9B4B4] bg-[#FFF1F1] p-4 text-left', 'ring-2 ring-[#B70000] ring-offset-2' => $filter === 'rejected'])>
                 <span class="block text-xs font-semibold uppercase tracking-wide text-[#B70000]">Rechazadas</span>
-                <strong class="mt-1 block text-2xl text-[#101010]">{{ $counts['rejected'] }}</strong>
+                <strong class="mt-1 block text-2xl text-ct-ink">{{ $counts['rejected'] }}</strong>
             </button>
-            <button type="button" wire:click="toggleFilter('trash')" aria-pressed="{{ $filter === 'trash' ? 'true' : 'false' }}" @disabled(! $trashAvailable) @class(['rounded-xl border border-[#DCE0D5] bg-white p-4 text-left disabled:cursor-not-allowed disabled:opacity-50', 'ring-2 ring-[#596052] ring-offset-2' => $filter === 'trash'])>
-                <span class="block text-xs font-semibold uppercase tracking-wide text-[#596052]">Papelera</span>
-                <strong class="mt-1 block text-2xl text-[#101010]">{{ $counts['trash'] }}</strong>
+            <button type="button" wire:click="toggleFilter('trash')" aria-pressed="{{ $filter === 'trash' ? 'true' : 'false' }}" @disabled(! $trashAvailable) @class(['rounded-xl border border-ct-line bg-white p-4 text-left disabled:cursor-not-allowed disabled:opacity-50', 'ring-2 ring-ct-muted ring-offset-2' => $filter === 'trash'])>
+                <span class="block text-xs font-semibold uppercase tracking-wide text-ct-muted">Papelera</span>
+                <strong class="mt-1 block text-2xl text-ct-ink">{{ $counts['trash'] }}</strong>
             </button>
         </div>
 
@@ -103,7 +103,7 @@
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="ct-album-chip is-active">Álbum: {{ $activeAlbum?->nombre ?? 'seleccionado' }}</span>
                         <button type="button" wire:click="$set('albumFilter', '')" class="ct-pages-clear">Quitar filtro de álbum</button>
-                        <button type="button" wire:click="startEditingAlbum" class="ct-album-delete !mt-0 !text-[#375500]">Editar álbum</button>
+                        <button type="button" wire:click="startEditingAlbum" class="ct-album-delete !mt-0 !text-ct-blue">Editar álbum</button>
                         <button type="button" wire:click="deleteAlbum" wire:confirm="¿Eliminar este álbum? Sus páginas se conservarán." class="ct-album-delete !mt-0">Eliminar álbum</button>
                     </div>
                     @if ($editingAlbumId === $albumFilter)
@@ -112,7 +112,7 @@
                             <label>Fecha opcional<input type="date" wire:model="editingAlbumDate"></label>
                             <label>Sector opcional<input type="text" wire:model="editingAlbumSector" maxlength="120"></label>
                             <button type="submit" wire:loading.attr="disabled" wire:target="saveAlbum">Guardar álbum</button>
-                            <button type="button" wire:click="$set('editingAlbumId', '')" class="!bg-white !border !border-[#DCE0D5]">Cancelar</button>
+                            <button type="button" wire:click="$set('editingAlbumId', '')" class="!bg-white !border !border-ct-line">Cancelar</button>
                         </form>
                         @error('editingAlbumName') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
                     @endif
@@ -190,12 +190,12 @@
                 @if ($filter !== 'trash')
                     <p x-cloak x-show="selected.length > bulkRejectLimit" style="display:none" class="ct-sel-warning" role="status">Para rechazar, selecciona hasta <span x-text="bulkRejectLimit"></span> páginas por vez.</p>
                     <div x-cloak x-show="rejectOpen && canRejectSelected" style="display:none" class="ct-sel-reject">
-                        <p class="text-sm text-[#596052]">Se desactivarán <strong x-text="selected.length"></strong> páginas y se solicitará retirar su acceso público. Hasta verificar el despliegue podrían seguir visibles. Los pagos y tarjetas se resuelven aparte.</p>
-                        <ul class="mt-2 max-h-32 list-disc overflow-auto pl-5 text-sm text-[#101010]">
+                        <p class="text-sm text-ct-muted">Se desactivarán <strong x-text="selected.length"></strong> páginas y se solicitará retirar su acceso público. Hasta verificar el despliegue podrían seguir visibles. Los pagos y tarjetas se resuelven aparte.</p>
+                        <ul class="mt-2 max-h-32 list-disc overflow-auto pl-5 text-sm text-ct-ink">
                             <template x-for="id in selected" x-bind:key="id"><li x-text="nameOf(id)"></li></template>
                         </ul>
-                        <label for="bulk-reject-reason" class="mt-3 block text-sm font-medium text-[#101010]">Motivo (se aplica a todas)</label>
-                        <textarea id="bulk-reject-reason" wire:model="bulkRejectReason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-[#DCE0D5]"></textarea>
+                        <label for="bulk-reject-reason" class="mt-3 block text-sm font-medium text-ct-ink">Motivo (se aplica a todas)</label>
+                        <textarea id="bulk-reject-reason" wire:model="bulkRejectReason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-ct-line"></textarea>
                         @error('bulkRejectReason') <p class="mt-1 text-sm text-[#B70000]" role="alert">{{ $message }}</p> @enderror
                         <button type="button" wire:click="rejectSelectedPages" wire:confirm="¿Rechazar las páginas seleccionadas y solicitar su retirada pública?" wire:loading.attr="disabled" wire:target="rejectSelectedPages" class="ct-sel-btn ct-sel-btn-solid mt-3">Confirmar rechazo</button>
                     </div>
@@ -204,9 +204,9 @@
         @endif
 
         @if ($pages->count() === 0)
-            <div class="rounded-xl border border-dashed border-[#DCE0D5] bg-white p-8 text-center">
-                <h3 class="font-semibold text-[#101010]">{{ $search || $filter !== 'all' ? 'No hay páginas con estos filtros' : 'Aún no hay páginas' }}</h3>
-                <p class="mt-1 text-sm text-[#596052]">{{ $search || $filter !== 'all' ? 'Prueba otra búsqueda o pulsa de nuevo el estado seleccionado para ver todas.' : 'Crea una página para preparar la primera publicación.' }}</p>
+            <div class="rounded-xl border border-dashed border-ct-line bg-white p-8 text-center">
+                <h3 class="font-semibold text-ct-ink">{{ $search || $filter !== 'all' ? 'No hay páginas con estos filtros' : 'Aún no hay páginas' }}</h3>
+                <p class="mt-1 text-sm text-ct-muted">{{ $search || $filter !== 'all' ? 'Prueba otra búsqueda o pulsa de nuevo el estado seleccionado para ver todas.' : 'Crea una página para preparar la primera publicación.' }}</p>
             </div>
         @else
             <ul class="ct-pages-grid">
@@ -232,87 +232,87 @@
                             $page->papelera_en !== null => 'bg-white text-[#34382F]',
                             $isRejected || $hasError => 'bg-[#F80000] text-white',
                             $isSold => 'bg-[#EAF7EE] text-[#166534]',
-                            default => 'bg-[#FFCB00] text-[#101010]',
+                            default => 'bg-[#FFCB00] text-ct-ink',
                         };
                         $coverColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $page->color_fondo) ? $page->color_fondo : '#E9F1E1';
                     @endphp
-                    <li wire:key="publication-page-{{ $page->id }}" class="ct-pages-card isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DCE0D5] bg-white shadow-sm" x-data="{ withdrawalOpen: false }">
-                        <div class="relative flex h-40 items-center justify-center overflow-hidden border-b border-[#DCE0D5]" style="background-color: {{ $coverColor }}">
-                            <div class="absolute inset-0 bg-gradient-to-br from-white/50 via-transparent to-[#101010]/10"></div>
+                    <li wire:key="publication-page-{{ $page->id }}" class="ct-pages-card isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ct-line bg-white shadow-sm" x-data="{ withdrawalOpen: false }">
+                        <div class="relative flex h-40 items-center justify-center overflow-hidden border-b border-ct-line" style="background-color: {{ $coverColor }}">
+                            <div class="absolute inset-0 bg-gradient-to-br from-white/50 via-transparent to-ct-ink/10"></div>
                             @if ($page->papelera_en === null || in_array($page->id, $selectableIds, true))
-                                <label class="absolute left-3 top-3 z-20 flex min-h-11 items-center gap-2 rounded-lg bg-white/95 px-3 text-xs font-semibold text-[#101010] shadow-sm">
-                                    <input type="checkbox" wire:model="selectedPages" value="{{ $page->id }}" data-select-page data-name="{{ $page->nombre_publico ?: $page->slug }}" data-draft="{{ in_array($page->id, $selectableIds, true) ? '1' : '0' }}" data-rejectable="{{ $isForSale && $page->papelera_en === null ? '1' : '0' }}" x-on:click="rangeClick($event)" class="rounded border-[#596052] text-[#375500] focus:ring-[#5B8F00]" />
+                                <label class="absolute left-3 top-3 z-20 flex min-h-11 items-center gap-2 rounded-lg bg-white/95 px-3 text-xs font-semibold text-ct-ink shadow-sm">
+                                    <input type="checkbox" wire:model="selectedPages" value="{{ $page->id }}" data-select-page data-name="{{ $page->nombre_publico ?: $page->slug }}" data-draft="{{ in_array($page->id, $selectableIds, true) ? '1' : '0' }}" data-rejectable="{{ $isForSale && $page->papelera_en === null ? '1' : '0' }}" x-on:click="rangeClick($event)" class="rounded border-ct-muted text-ct-blue focus:ring-ct-blue" />
                                     Seleccionar
                                 </label>
                             @endif
                             @if ($coverUrls[$page->id] ?? null)
                                 <img src="{{ $coverUrls[$page->id] }}" alt="Logo de {{ $page->nombre_publico ?: $page->slug }}" loading="lazy" class="pointer-events-none absolute inset-0 z-0 h-full w-full object-contain p-4 drop-shadow-md" />
                             @else
-                                <span class="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#101010] text-3xl font-bold text-[#B6FF00] shadow-lg" aria-hidden="true">{{ mb_strtoupper(mb_substr($page->nombre_publico ?: $page->slug, 0, 1)) }}</span>
+                                <span class="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl bg-ct-celeste text-3xl font-bold text-ct-blue shadow-lg" aria-hidden="true">{{ mb_strtoupper(mb_substr($page->nombre_publico ?: $page->slug, 0, 1)) }}</span>
                             @endif
                             <span class="absolute right-3 top-3 z-20 rounded-full px-3 py-1 text-xs font-bold shadow-sm {{ $badgeClass }}" aria-label="Estado comercial: {{ $badgeLabel }}">{{ $badgeLabel }}</span>
                         </div>
                         <div class="flex flex-1 flex-col p-4 sm:p-5">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <h3 class="break-words text-base font-semibold text-[#101010]">{{ $page->nombre_publico ?: 'Página sin nombre' }}</h3>
-                                <p class="mt-1 break-all text-xs text-[#596052]">/{{ $page->slug }} · {{ $page->local?->nombre_interno ?: 'Sin local' }}</p>
+                                <h3 class="break-words text-base font-semibold text-ct-ink">{{ $page->nombre_publico ?: 'Página sin nombre' }}</h3>
+                                <p class="mt-1 break-all text-xs text-ct-muted">/{{ $page->slug }} · {{ $page->local?->nombre_interno ?: 'Sin local' }}</p>
                             </div>
                         </div>
-                        <p class="mt-3 text-sm font-medium text-[#101010]">Estado técnico: {{ match ($page->publicacion_estado) { 'publicada' => 'En línea y verificado', 'retirada' => 'Retirada comprobada', 'enviada' => 'Enviado; despliegue sin verificar', 'retirada_pendiente' => 'Retirada pendiente; puede seguir visible', 'retirando' => 'Retirada en proceso; puede seguir visible', 'retirada_enviada' => 'Retirada enviada; acceso sin verificar', 'retirada_fallida' => 'Retirada fallida; puede seguir visible', 'fallida' => 'Publicación fallida', 'publicando' => 'Enviando al repositorio', 'legado' => 'Versión heredada', default => 'Sin publicación verificada' } }}</p>
-                        <p class="mt-1 text-xs text-[#596052]">{{ $page->publicada_en ? 'Último envío: '.$page->publicada_en->format('d/m/Y H:i') : 'Aún no enviada' }} · {{ $page->activo ? 'Activa en el panel' : 'Inactiva en el panel' }}</p>
+                        <p class="mt-3 text-sm font-medium text-ct-ink">Estado técnico: {{ match ($page->publicacion_estado) { 'publicada' => 'En línea y verificado', 'retirada' => 'Retirada comprobada', 'enviada' => 'Enviado; despliegue sin verificar', 'retirada_pendiente' => 'Retirada pendiente; puede seguir visible', 'retirando' => 'Retirada en proceso; puede seguir visible', 'retirada_enviada' => 'Retirada enviada; acceso sin verificar', 'retirada_fallida' => 'Retirada fallida; puede seguir visible', 'fallida' => 'Publicación fallida', 'publicando' => 'Enviando al repositorio', 'legado' => 'Versión heredada', default => 'Sin publicación verificada' } }}</p>
+                        <p class="mt-1 text-xs text-ct-muted">{{ $page->publicada_en ? 'Último envío: '.$page->publicada_en->format('d/m/Y H:i') : 'Aún no enviada' }} · {{ $page->activo ? 'Activa en el panel' : 'Inactiva en el panel' }}</p>
                         @if ($page->papelera_en)
-                            <p class="mt-2 rounded-lg bg-[#F6F7F5] p-2 text-xs text-[#596052]">Se conserva hasta el {{ $page->papelera_en->copy()->addDays(30)->format('d/m/Y') }}. {{ $withdrawal ? 'El acceso puede seguir visible hasta verificar la retirada.' : 'Sin acceso público comprobado o nunca publicada.' }}</p>
+                            <p class="mt-2 rounded-lg bg-ct-mist p-2 text-xs text-ct-muted">Se conserva hasta el {{ $page->papelera_en->copy()->addDays(30)->format('d/m/Y') }}. {{ $withdrawal ? 'El acceso puede seguir visible hasta verificar la retirada.' : 'Sin acceso público comprobado o nunca publicada.' }}</p>
                         @endif
                         @if ($task && in_array($task['state'] ?? null, ['pendiente', 'procesando', 'comprobando_cloudflare', 'fallida', 'retirada_fallida'], true))
-                            <p class="mt-1 text-xs text-[#596052]">{{ str_replace('_', ' ', $task['state']) }} · <button type="button" x-on:click="$dispatch('open-connection-panel', { pageId: '{{ $page->id }}' })" class="underline">Ver actividad</button></p>
+                            <p class="mt-1 text-xs text-ct-muted">{{ str_replace('_', ' ', $task['state']) }} · <button type="button" x-on:click="$dispatch('open-connection-panel', { pageId: '{{ $page->id }}' })" class="underline">Ver actividad</button></p>
                         @endif
                         @if ($sale)
-                            <a href="{{ \App\Filament\Pages\Ventas::getUrl(['venta' => $sale->id]) }}" wire:navigate class="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-[#375500] underline">Venta: {{ match ($sale->estado) { 'borrador' => 'Borrador', 'confirmada' => 'Confirmada', 'rechazada' => 'No concretada', 'cancelacion_pendiente' => 'Cancelación pendiente', default => ucfirst($sale->estado) } }}</a>
+                            <a href="{{ \App\Filament\Pages\Ventas::getUrl(['venta' => $sale->id]) }}" wire:navigate class="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-ct-blue underline">Venta: {{ match ($sale->estado) { 'borrador' => 'Borrador', 'confirmada' => 'Confirmada', 'rechazada' => 'No concretada', 'cancelacion_pendiente' => 'Cancelación pendiente', default => ucfirst($sale->estado) } }}</a>
                         @endif
                         <div class="ct-card-actions mt-auto pt-4">
                             @if ($page->papelera_en)
-                                <button type="button" wire:click="downloadBackup('{{ $page->id }}')" class="min-h-11 rounded-lg border border-[#DCE0D5] px-3 text-sm font-semibold text-[#101010]">Descargar respaldo</button>
+                                <button type="button" wire:click="downloadBackup('{{ $page->id }}')" class="min-h-11 rounded-lg border border-ct-line px-3 text-sm font-semibold text-ct-ink">Descargar respaldo</button>
                                 @if (app(\App\Support\PageTrash::class)->canLeaveTrash($page))
-                                    <button type="button" wire:click="restoreFromTrash('{{ $page->id }}')" class="min-h-11 rounded-lg border border-[#DCE0D5] px-3 text-sm font-semibold text-[#101010]">Restaurar</button>
+                                    <button type="button" wire:click="restoreFromTrash('{{ $page->id }}')" class="min-h-11 rounded-lg border border-ct-line px-3 text-sm font-semibold text-ct-ink">Restaurar</button>
                                     <button type="button" wire:click="deleteFromTrash('{{ $page->id }}')" wire:confirm="¿Eliminar definitivamente esta página y sus enlaces? Descarga primero el respaldo si lo necesitas." class="min-h-11 rounded-lg border border-[#E9B4B4] px-3 text-sm font-semibold text-[#B70000]">Eliminar</button>
                                 @elseif (! in_array($task['state'] ?? null, ['pendiente', 'procesando', 'comprobando_cloudflare'], true))
-                                    <button type="button" wire:click="retryWithdrawal('{{ $page->id }}')" class="min-h-11 rounded-lg border border-[#DCE0D5] px-3 text-sm font-semibold text-[#101010]">Reintentar retirada</button>
+                                    <button type="button" wire:click="retryWithdrawal('{{ $page->id }}')" class="min-h-11 rounded-lg border border-ct-line px-3 text-sm font-semibold text-ct-ink">Reintentar retirada</button>
                                 @endif
                             @else
-                            <a href="{{ $pageEditUrl($page) }}" wire:navigate class="inline-flex min-h-11 items-center rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Editar</a>
-                            <a href="{{ route('paginas.preview', $page) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Vista previa</a>
-                            @if ($albumFilter !== '')<button type="button" wire:click="removePageFromAlbum('{{ $page->id }}')" class="min-h-11 rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#596052]">Quitar del álbum</button>@endif
+                            <a href="{{ $pageEditUrl($page) }}" wire:navigate class="inline-flex min-h-11 items-center rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Editar</a>
+                            <a href="{{ route('paginas.preview', $page) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Vista previa</a>
+                            @if ($albumFilter !== '')<button type="button" wire:click="removePageFromAlbum('{{ $page->id }}')" class="min-h-11 rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-muted">Quitar del álbum</button>@endif
                             @if ($page->activo && in_array($page->publicacion_estado, ['publicada', 'enviada', 'legado'], true))
-                                <a href="{{ rtrim((string) config('services.cloudflare.public_url', 'https://clicktap.app'), '/') }}/{{ rawurlencode($page->slug) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Abrir sitio</a>
+                                <a href="{{ rtrim((string) config('services.cloudflare.public_url', 'https://clicktap.app'), '/') }}/{{ rawurlencode($page->slug) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Abrir sitio</a>
                             @endif
                             @if ($isForSale)
                                 @if ($sale && $sale->estado === 'borrador')
-                                    <a href="{{ \App\Filament\Pages\Ventas::getUrl(['venta' => $sale->id]) }}" wire:navigate class="inline-flex min-h-11 items-center rounded-lg bg-[#B6FF00] px-4 text-sm font-semibold text-[#101010]">Marcar vendida</a>
+                                    <a href="{{ \App\Filament\Pages\Ventas::getUrl(['venta' => $sale->id]) }}" wire:navigate class="inline-flex min-h-11 items-center rounded-lg bg-ct-blue px-4 text-sm font-semibold text-white">Marcar vendida</a>
                                 @elseif (! $sale)
-                                    <button type="button" wire:click="startSaleForPage('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="startSaleForPage" class="min-h-11 rounded-lg bg-[#B6FF00] px-4 text-sm font-semibold text-[#101010]">Marcar vendida</button>
+                                    <button type="button" wire:click="startSaleForPage('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="startSaleForPage" class="min-h-11 rounded-lg bg-ct-blue px-4 text-sm font-semibold text-white">Marcar vendida</button>
                                 @endif
                             @endif
                             @if (! $isRejected && $hasError && $page->activo)
-                                <button type="button" wire:click="publishPage('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="publishPage" class="min-h-11 rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Reintentar publicación</button>
+                                <button type="button" wire:click="publishPage('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="publishPage" class="min-h-11 rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Reintentar publicación</button>
                             @elseif (! $page->activo && $page->publicacion_estado === 'retirada_fallida' && ! in_array($task['state'] ?? null, ['pendiente', 'procesando', 'comprobando_cloudflare'], true))
-                                <button type="button" wire:click="retryWithdrawal('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="retryWithdrawal" class="min-h-11 rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Reintentar retirada</button>
+                                <button type="button" wire:click="retryWithdrawal('{{ $page->id }}')" wire:loading.attr="disabled" wire:target="retryWithdrawal" class="min-h-11 rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Reintentar retirada</button>
                             @endif
                             @if ($isForSale)
-                                <button type="button" x-on:click="withdrawalOpen = ! withdrawalOpen" x-bind:aria-expanded="withdrawalOpen" class="min-h-11 rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#101010]">Rechazar</button>
+                                <button type="button" x-on:click="withdrawalOpen = ! withdrawalOpen" x-bind:aria-expanded="withdrawalOpen" class="min-h-11 rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-ink">Rechazar</button>
                             @endif
                             @if ($trashAvailable)
-                                <button type="button" wire:click="moveToTrash('{{ $page->id }}')" wire:confirm="¿Mover esta página a la papelera por 30 días? Se desactivará y se solicitará retirar su acceso público." class="min-h-11 rounded-lg border border-[#DCE0D5] px-4 text-sm font-semibold text-[#596052]">Papelera</button>
+                                <button type="button" wire:click="moveToTrash('{{ $page->id }}')" wire:confirm="¿Mover esta página a la papelera por 30 días? Se desactivará y se solicitará retirar su acceso público." class="min-h-11 rounded-lg border border-ct-line px-4 text-sm font-semibold text-ct-muted">Papelera</button>
                             @endif
                             @endif
                         </div>
                         @if ($isForSale && ! $page->papelera_en)
-                            <div x-cloak x-show="withdrawalOpen" class="mt-4 rounded-lg border border-[#DCE0D5] bg-[#F6F7F5] p-4">
-                                <p class="text-sm text-[#596052]">Se desactivará la página y se solicitará retirar su acceso. Hasta verificar el despliegue podría seguir visible. Los pagos y tarjetas se resuelven aparte.</p>
-                                <label for="withdraw-{{ $page->id }}" class="mt-3 block text-sm font-medium text-[#101010]">Motivo</label>
-                                <textarea id="withdraw-{{ $page->id }}" wire:model="withdrawalReasons.{{ $page->id }}" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-[#DCE0D5]"></textarea>
+                            <div x-cloak x-show="withdrawalOpen" class="mt-4 rounded-lg border border-ct-line bg-ct-mist p-4">
+                                <p class="text-sm text-ct-muted">Se desactivará la página y se solicitará retirar su acceso. Hasta verificar el despliegue podría seguir visible. Los pagos y tarjetas se resuelven aparte.</p>
+                                <label for="withdraw-{{ $page->id }}" class="mt-3 block text-sm font-medium text-ct-ink">Motivo</label>
+                                <textarea id="withdraw-{{ $page->id }}" wire:model="withdrawalReasons.{{ $page->id }}" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-ct-line"></textarea>
                                 @error('withdrawalReasons.'.$page->id) <p class="mt-1 text-sm text-[#B70000]" role="alert">{{ $message }}</p> @enderror
-                                <button type="button" wire:click="withdrawPage('{{ $page->id }}')" wire:confirm="¿Rechazar esta página y solicitar la retirada pública?" wire:loading.attr="disabled" wire:target="withdrawPage" class="mt-3 min-h-11 w-full rounded-lg bg-[#101010] px-4 text-sm font-semibold text-white sm:w-auto">Confirmar rechazo</button>
+                                <button type="button" wire:click="withdrawPage('{{ $page->id }}')" wire:confirm="¿Rechazar esta página y solicitar la retirada pública?" wire:loading.attr="disabled" wire:target="withdrawPage" class="mt-3 min-h-11 w-full rounded-lg bg-ct-ink px-4 text-sm font-semibold text-white sm:w-auto">Confirmar rechazo</button>
                             </div>
                         @endif
                         </div>

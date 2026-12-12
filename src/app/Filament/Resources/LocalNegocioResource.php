@@ -21,6 +21,8 @@ class LocalNegocioResource extends Resource
 
     protected static ?string $navigationLabel = 'Locales de negocio';
 
+    protected static ?string $navigationGroup = 'Operación';
+
     protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'local';

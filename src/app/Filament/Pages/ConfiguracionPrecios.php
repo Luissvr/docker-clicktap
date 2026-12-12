@@ -10,6 +10,8 @@ class ConfiguracionPrecios extends Page
 
     protected static ?string $navigationLabel = 'Configuración de precios';
 
+    protected static ?string $navigationGroup = 'Administración';
+
     protected static ?string $title = 'Configuración de precios';
 
     protected static ?string $slug = 'configuracion-precios';
