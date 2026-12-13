@@ -7,7 +7,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Lecturas de la vista Inventario: estante de productos, pendientes y registro único de movimientos.
+ * Lecturas de Inventario: productos con métricas, pendientes, movimientos e historial por producto.
  *
  * Todas pasan por {@see InventoryReadCache}, que se invalida tras cada operación del ledger.
  */
@@ -15,7 +15,12 @@ class InventoryBoard
 {
     public const FILTERS = ['todo', 'ventas', 'pedidos', 'compras', 'fabricacion', 'ajustes'];
 
-    public const PER_PAGE = 25;
+    public const PER_PAGE = 10;
+
+    /** Ventana de las métricas y mínimo de unidades usadas para proyectar sin inventar. */
+    public const WINDOW_DAYS = 30;
+
+    public const MIN_SAMPLE = 3;
 
     public function __construct(private BusinessLedger $ledger) {}
 
@@ -25,7 +30,8 @@ class InventoryBoard
     }
 
     /**
-     * Cada producto trae sus ocho movimientos más recientes, para abrir su ficha sin volver al servidor.
+     * Cada producto trae sus métricas de 30 días: para cuántos días alcanza, cuánto comprar para cubrir
+     * un mes y cuánto se ganó (nulo si alguna venta no tiene costo).
      *
      * @return array{products: Collection, capacity: int, readAt: string}
      */
@@ -39,13 +45,7 @@ class InventoryBoard
 
                     return $product;
                 });
-            $recent = $this->db()->query()->fromSub(
-                $this->db()->table('inventario_movimientos')->selectRaw('*, ROW_NUMBER() OVER (PARTITION BY producto_id ORDER BY created_at DESC, id) AS fila'),
-                'm'
-            )->where('fila', '<=', 8)->orderByDesc('created_at')->get()->groupBy('producto_id');
-            $products->each(function (object $product) use ($recent): void {
-                $product->recientes = $recent->get($product->id, collect())->values();
-            });
+            $this->addMetrics($products);
             $bySku = $products->keyBy('sku');
             $base = $bySku->get('ACR-BASE');
             $chip = $bySku->get('NFC-CHIP');
@@ -56,6 +56,60 @@ class InventoryBoard
                 'capacity' => $capacity,
                 'readAt' => now()->toIso8601String(),
             ];
+        });
+    }
+
+    private function addMetrics(Collection $products): void
+    {
+        $since = now()->subDays(self::WINDOW_DAYS);
+        $used = $this->db()->table('inventario_movimientos')
+            ->whereIn('tipo', ['venta_entregada', 'consumo_produccion'])->where('created_at', '>=', $since)
+            ->selectRaw('producto_id, -SUM(cambio_existencia) AS usados')->groupBy('producto_id')->pluck('usados', 'producto_id');
+        $sales = $this->db()->table('inventario_pedidos')->where('estado', 'entregado')->where('entregado_en', '>=', $since)
+            ->selectRaw('producto_id, SUM(cantidad) AS unidades, SUM(cantidad * precio_unitario_clp) AS ingresos, SUM(costo_vendido_clp) AS costo, SUM(CASE WHEN costo_vendido_clp IS NULL THEN 1 ELSE 0 END) AS sin_costo')
+            ->groupBy('producto_id')->get()->keyBy('producto_id');
+
+        $products->each(function (object $product) use ($used, $sales): void {
+            $product->foto = match ($product->sku) {
+                'TAR-GOOGLE', 'TAR-GOOGLE-QR' => 'tarjeta-google.png',
+                'NFC-CHIP' => 'chip-nfc.jpg',
+                'ACR-BASE', 'ACR-PERSONALIZADO' => 'acrilico.png',
+                default => null,
+            };
+            // Un insumo apartado sigue disponible para fabricar, así que también cubre días.
+            $cover = $product->tipo === 'insumo' ? $product->libre + $product->reservado_produccion : $product->libre;
+            $product->usados = (int) ($used[$product->id] ?? 0);
+            $enough = $product->usados >= self::MIN_SAMPLE;
+            $product->dias = $enough ? intdiv($cover * self::WINDOW_DAYS, $product->usados) : null;
+            $product->sugerido = $enough ? max(0, $product->usados - $cover) : null;
+
+            $sale = $sales->get($product->id);
+            $known = $sale && (int) $sale->sin_costo === 0;
+            $product->vendidos = (int) ($sale->unidades ?? 0);
+            $product->ganancia = $known ? (int) $sale->ingresos - (int) $sale->costo : null;
+            $product->ganancia_unidad = $known && $product->vendidos > 0 ? intdiv($product->ganancia, $product->vendidos) : null;
+        });
+    }
+
+    /**
+     * Historial de un producto, de 10 en 10: ventas entregadas, compras o movimientos de stock.
+     *
+     * @return array{rows: Collection, hasMore: bool}
+     */
+    public function history(string $productId, string $kind, int $page = 1): array
+    {
+        return app(InventoryReadCache::class)->remember($this->db(), 'board:history:'.json_encode([$productId, $kind, $page]), function () use ($productId, $kind, $page): array {
+            $query = match ($kind) {
+                'ventas' => $this->db()->table('inventario_pedidos')->where('estado', 'entregado')->orderByDesc('entregado_en'),
+                'compras' => $this->db()->table('inventario_compras')->orderByDesc('created_at'),
+                // La venta en terreno reserva y entrega a la vez: esa reserva solo duplica la venta.
+                default => $this->db()->table('inventario_movimientos')->orderByDesc('created_at')
+                    ->where(fn (Builder $query) => $query->where('tipo', '!=', 'reserva_pedido')->orWhere('clave_operacion', 'not like', 'venta-calle:%')),
+            };
+            $rows = $query->where('producto_id', $productId)->orderBy('id')
+                ->offset((max(1, $page) - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)->get();
+
+            return ['rows' => $rows->take(self::PER_PAGE)->values(), 'hasMore' => $rows->count() > self::PER_PAGE];
         });
     }
 

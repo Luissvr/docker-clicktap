@@ -36,7 +36,7 @@ class StockPurchasesTest extends TestCase
         $this->assertDatabaseCount('inventario_lotes', 1);
         $this->assertDatabaseCount('caja_movimientos', 1);
         $this->assertDatabaseHas('inventario_productos', ['id' => $product->id, 'existencia' => 10]);
-        $page->call('setFilter', 'compras')->assertSee('Proveedor prueba')->assertSee('$20.000')->assertSee('Faltan $15.000');
+        $page->call('setFilter', 'compras')->assertSee('Proveedor prueba')->assertSee('$20.000')->call('show', '')->assertSee('Faltan $15.000');
         $purchaseId = DB::table('inventario_compras')->value('id');
         $page->callAction('pagarCompra', arguments: ['compra' => $purchaseId], data: [
             'monto_clp' => 15000, 'fecha' => '2026-10-23', 'clave_operacion' => 'balance-test',

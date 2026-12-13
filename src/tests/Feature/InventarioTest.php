@@ -35,11 +35,11 @@ class InventarioTest extends TestCase
 
         Livewire::test(StockTarjetas::class)
             ->assertSee('Tarjeta Google NFC')
-            ->assertSee('libres de 5')
-            ->assertSee('Insumos para fabricar acrílicos')
+            ->assertSee('Se está acabando')
             ->assertSee('Pedido por entregar, whatsapp')
             ->assertSee('Marcela Rojas')
             ->assertSee('Faltan $20.000')
+            ->call('setFilter', 'todo')
             ->assertSee('Café Origen')
             ->assertSee('Imprenta Sur')
             ->call('setFilter', 'pedidos')
@@ -123,7 +123,8 @@ class InventarioTest extends TestCase
         $ledger->reserveProduction(1, 'apartado-inicial');
 
         Livewire::test(StockTarjetas::class)
-            ->assertSee('Con tus insumos puedes fabricar 3')
+            ->call('show', 'productos')
+            ->assertSee('Puedes fabricar 3')
             ->callAction('producir', data: ['cantidad' => 4, 'fecha' => '2026-12-02', 'impresion_pagada' => false, 'clave_operacion' => 'too-many'])
             ->assertHasActionErrors()
             ->callAction('producir', data: ['cantidad' => 2, 'impresion_clp' => 1000, 'impresion_pagada' => true, 'fecha' => '2026-12-02', 'clave_operacion' => 'lote-1'])
@@ -141,7 +142,8 @@ class InventarioTest extends TestCase
         app(BusinessLedger::class)->receive($chip, 5, 2500, 2500, null, null, '2026-12-01', 'chips');
 
         Livewire::test(StockTarjetas::class)
-            ->assertSee('En bodega')->assertSee('Apartar chips')->assertSee('Compra')
+            ->call('openItem', $chip)
+            ->assertSee('En bodega')->assertSee('Apartar chips')->assertSee('Alcanza para')
             ->call('editProduct', $chip)
             ->set('productSettings.minimo', '-1')->call('saveProductSettings')->assertHasErrors('productSettings.minimo')
             ->set('productSettings', ['precio' => '2500', 'minimo' => '10'])->call('saveProductSettings')->assertHasNoErrors()
@@ -149,25 +151,47 @@ class InventarioTest extends TestCase
             ->assertSee('$2.500')->assertSee('Al quedar 10');
 
         $this->assertDatabaseHas('inventario_productos', ['id' => $chip, 'precio_clp' => 2500, 'minimo' => 10]);
-        Livewire::test(StockTarjetas::class)->assertSee('Bajo el mínimo de 10');
+        Livewire::test(StockTarjetas::class)->assertSee('bajo el mínimo de 10')
+            ->call('show', 'insumos')->assertSee('Bajo el mínimo de 10');
     }
 
-    public function test_movements_page_by_25_and_search_reaches_older_rows_before_paging(): void
+    public function test_movements_page_by_10_and_search_reaches_older_rows_before_paging(): void
     {
         $ledger = app(BusinessLedger::class);
         $chip = $this->product('NFC-CHIP');
         $ledger->receive($chip, 40, 4000, 4000, null, null, '2026-12-01', 'chips');
         $ledger->adjust($chip, -1, 'Chip quemado en la prensa', 'ajuste-viejo');
         $this->travel(1)->minutes();
-        foreach (range(1, 26) as $i) {
+        foreach (range(1, 11) as $i) {
             $this->travel(1)->seconds();
             $ledger->adjust($chip, -1, 'Conteo semanal '.$i, 'ajuste-'.$i);
         }
 
         Livewire::test(StockTarjetas::class)->call('setFilter', 'ajustes')
-            ->assertSee('<span>Conteo semanal 26</span>', false)->assertDontSee('<span>Chip quemado en la prensa</span>', false)->assertSee('Más antiguos')
+            ->assertSee('<span>Conteo semanal 10</span>', false)->assertDontSee('<span>Chip quemado en la prensa</span>', false)->assertSee('Siguiente')
             ->set('stockPage', 2)->assertSee('<span>Chip quemado en la prensa</span>', false)
             ->set('buscar', 'prensa')->assertSet('stockPage', 1)->assertSee('<span>Chip quemado en la prensa</span>', false)->assertDontSee('<span>Conteo semanal', false);
+    }
+
+    public function test_each_product_projects_days_left_reorder_and_profit_only_with_enough_data(): void
+    {
+        $ledger = app(BusinessLedger::class);
+        $card = $this->product('TAR-GOOGLE');
+        $ledger->receive($card, 10, 30000, 30000, 'Imprenta Sur', null, '2026-12-01', 'compra');
+        $ledger->fulfillOrder($ledger->reserveOrder($card, 2, 10000, 'Marcela Rojas', 'whatsapp', null, null, 'uno'), 'uno:entrega');
+
+        $few = Livewire::test(StockTarjetas::class)->call('openItem', $card)->assertSee('Pocos datos')->assertSee('$7.000');
+        $this->assertNull($few->viewData('item')->dias);
+
+        $ledger->fulfillOrder($ledger->reserveOrder($card, 6, 10000, 'Pedro Soto', 'whatsapp', null, null, 'dos'), 'dos:entrega');
+
+        $component = Livewire::test(StockTarjetas::class)->call('openItem', $card)
+            ->assertSee('7 días')->assertSee('Pide 6 para cubrir un mes')->assertSee('$56.000 en 30 días')
+            ->call('showTab', 'ventas')->assertSee('Pedro Soto')
+            ->call('showTab', 'compras')->assertSee('Imprenta Sur')
+            ->call('showTab', 'movimientos')->assertSee('Vendida');
+
+        $component->call('show', 'productos')->set('q', 'QR')->assertSee('Tarjeta Google NFC + QR')->assertDontSee('Acrílico personalizado');
     }
 
     public function test_old_sales_and_stock_addresses_lead_to_the_inventory(): void

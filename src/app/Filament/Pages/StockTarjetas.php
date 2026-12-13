@@ -24,6 +24,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
@@ -60,6 +61,30 @@ class StockTarjetas extends Page
 
     #[Url(as: 'pedido')]
     public string $openOrderId = '';
+
+    public const TABS = ['resumen', 'ventas', 'compras', 'movimientos'];
+
+    public const CATALOG_PER_PAGE = 12;
+
+    /** Portada (''), catálogo de productos o insumos, o registro de movimientos ('ventas'). */
+    #[Url(history: true)]
+    public string $vista = '';
+
+    /** Producto cuya ficha está abierta. */
+    #[Url(as: 'item', history: true)]
+    public string $itemId = '';
+
+    #[Url]
+    public string $tab = 'resumen';
+
+    #[Url]
+    public string $q = '';
+
+    #[Url]
+    public string $orden = 'dias';
+
+    #[Url]
+    public int $hoja = 1;
 
     /** Id del producto cuyo precio y aviso se están editando en su ficha. */
     public string $editingProduct = '';
@@ -114,11 +139,17 @@ class StockTarjetas extends Page
     public function getViewData(): array
     {
         $this->validate(['filtro' => 'in:'.implode(',', InventoryBoard::FILTERS), 'stockPage' => 'integer|min:1|max:100000']);
+        $this->validate(['vista' => 'in:,productos,insumos,ventas', 'tab' => 'in:'.implode(',', self::TABS), 'orden' => 'in:dias,nombre', 'hoja' => 'integer|min:1|max:100000']);
         $board = app(InventoryBoard::class);
+        $data = $board->shelf();
+        $item = $this->itemId !== '' ? $data['products']->firstWhere('id', $this->itemId) : null;
 
-        return $board->shelf() + [
-            'pending' => $board->pending(),
-            'feed' => $board->feed($this->filtro, $this->buscar, $this->stockPage),
+        return $data + [
+            'item' => $item,
+            'history' => $item && $this->tab !== 'resumen' ? $board->history($item->id, $this->tab, $this->hoja) : null,
+            'catalog' => ! $item && in_array($this->vista, ['productos', 'insumos'], true) ? $this->catalog($data['products']) : null,
+            'pending' => ! $item && $this->vista === '' ? $board->pending() : null,
+            'feed' => ! $item && $this->vista === 'ventas' ? $board->feed($this->filtro, $this->buscar, $this->stockPage) : null,
             'orderDetail' => $this->openOrderId !== '' ? $board->order($this->openOrderId) : null,
             'saleDetail' => $this->openSaleId !== '' ? $this->saleDetail() : null,
         ];
@@ -126,16 +157,60 @@ class StockTarjetas extends Page
 
     public function updated(string $property): void
     {
+        if (in_array($property, ['q', 'orden'], true)) {
+            $this->hoja = 1;
+        }
         if (in_array($property, ['filtro', 'buscar'], true)) {
             $this->stockPage = 1;
             session()->put('stock-navigation', ['filtro' => $this->filtro, 'buscar' => $this->buscar]);
         }
     }
 
+    /**
+     * @return array{rows: Collection, pages: int}
+     */
+    private function catalog(Collection $products): array
+    {
+        $term = mb_strtolower(trim($this->q));
+        $rows = $products->filter(fn (object $p): bool => ($p->tipo === 'insumo') === ($this->vista === 'insumos')
+            && ($term === '' || str_contains(mb_strtolower($p->nombre.' '.$p->sku), $term)));
+        if ($this->orden === 'dias') {
+            // Primero lo agotado, después lo que antes se acaba; sin datos al final.
+            $rows = $rows->sortBy(fn (object $p): array => [$p->libre === 0 ? 0 : 1, $p->dias ?? PHP_INT_MAX, $p->nombre]);
+        }
+        $pages = max(1, (int) ceil($rows->count() / self::CATALOG_PER_PAGE));
+        $this->hoja = min($this->hoja, $pages);
+
+        return ['rows' => $rows->forPage($this->hoja, self::CATALOG_PER_PAGE)->values(), 'pages' => $pages];
+    }
+
+    public function show(string $vista): void
+    {
+        $this->vista = $vista;
+        $this->itemId = $this->q = $this->editingProduct = '';
+        $this->hoja = 1;
+    }
+
+    public function openItem(string $id): void
+    {
+        $this->itemId = $id;
+        $this->tab = 'resumen';
+        $this->hoja = 1;
+        $this->editingProduct = '';
+    }
+
+    public function showTab(string $tab): void
+    {
+        $this->tab = $tab;
+        $this->hoja = 1;
+    }
+
     public function setFilter(string $filter): void
     {
         abort_unless(in_array($filter, InventoryBoard::FILTERS, true), 404);
         $this->filtro = $filter;
+        $this->vista = 'ventas';
+        $this->itemId = '';
         $this->updated('filtro');
     }
 

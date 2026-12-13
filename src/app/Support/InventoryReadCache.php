@@ -12,7 +12,7 @@ use stdClass;
 class InventoryReadCache
 {
     /** Segundos que dura una lectura; cada operación del ledger la invalida antes. */
-    public const TTL_SECONDS = 60;
+    public const TTL_SECONDS = 300;
 
     public function remember(Connection $connection, string $key, Closure $read): array
     {
