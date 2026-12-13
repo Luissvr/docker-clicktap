@@ -2,6 +2,11 @@
 .env
 .env.backup
 .env.production
+.env.produccion
+.env.ensayo
+
+# Respaldos y volcados de bases de datos (contienen datos reales)
+/backups/
 
 # Datos locales de Docker
 postgres_data/
@@ -44,3 +49,5 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+/src/.env.supabase
+/src/.env.local-respaldo

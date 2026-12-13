@@ -2,62 +2,106 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\RejectSaleAction;
+use App\Models\Contabilidad\Documento;
+use App\Models\Pagina;
 use App\Support\BusinessLedger;
+use App\Support\CatalogConnection;
+use App\Support\Contabilidad\CacheContable;
+use App\Support\Contabilidad\TablasContables;
+use App\Support\FieldSaleService;
+use App\Support\InventoryBoard;
 use App\Support\InventoryReadCache;
+use App\Support\PageSaleSnapshot;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 
 class StockTarjetas extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-square-3-stack-3d';
 
-    protected static ?string $navigationLabel = 'Stock de tarjetas';
+    protected static ?string $navigationLabel = 'Inventario';
 
-    protected static ?string $title = 'Stock de tarjetas';
+    protected static ?string $slug = 'inventario';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?string $navigationGroup = 'Administración';
+
+    protected static ?string $title = 'Inventario';
+
+    protected static ?int $navigationSort = 5;
 
     protected static string $view = 'filament.pages.stock-tarjetas';
 
     protected ?string $maxContentWidth = 'full';
 
-    #[Url(as: 'vista')]
-    public string $activeTab = 'inventario';
+    #[Url]
+    public string $filtro = 'todo';
 
     #[Url]
     public string $buscar = '';
 
-    #[Url]
-    public string $estado = 'todos';
-
-    #[Url]
-    public string $estadoPago = 'todos';
-
-    #[Url]
-    public string $historialTipo = 'todos';
-
-    #[Url]
-    public ?string $historialDesde = null;
-
     #[Url(as: 'pagina')]
     public int $stockPage = 1;
 
-    public bool $showPurchases = false;
+    #[Url(as: 'venta')]
+    public string $openSaleId = '';
 
-    public string $purchaseSearch = '';
+    #[Url(as: 'pedido')]
+    public string $openOrderId = '';
 
-    public int $purchasePage = 1;
+    public const TABS = ['resumen', 'ventas', 'compras', 'movimientos'];
+
+    public const CATALOG_PER_PAGE = 12;
+
+    /** Portada (''), catálogo de productos o insumos, o registro de movimientos ('ventas'). */
+    #[Url(history: true)]
+    public string $vista = '';
+
+    /** Producto cuya ficha está abierta. */
+    #[Url(as: 'item', history: true)]
+    public string $itemId = '';
+
+    #[Url]
+    public string $tab = 'resumen';
+
+    #[Url]
+    public string $q = '';
+
+    #[Url]
+    public string $orden = 'dias';
+
+    #[Url]
+    public int $hoja = 1;
+
+    /** Id del producto cuyo precio y aviso se están editando en su ficha. */
+    public string $editingProduct = '';
+
+    /** @var array{precio: ?string, minimo: ?string} */
+    public array $productSettings = ['precio' => null, 'minimo' => null];
+
+    /** @var array<string, array{modo: string, cantidad: int, total: int}> */
+    public array $saleLines = [];
+
+    public string $saleClient = '';
+
+    public string $saleLocal = '';
+
+    public string $rejectionReason = '';
+
+    public ?string $abonoMonto = null;
 
     public function callMountedAction(array $arguments = []): mixed
     {
@@ -73,7 +117,7 @@ class StockTarjetas extends Page
         } catch (\PDOException $exception) {
             report($exception);
             Notification::make()->danger()->persistent()->title('No se pudo confirmar la operación')
-                ->body('Los datos siguen en el formulario. Comprueba el historial antes de reintentar para evitar duplicados.')->send();
+                ->body('Los datos siguen en el formulario. Revisa Movimientos antes de reintentar para evitar duplicados.')->send();
 
             return null;
         }
@@ -82,40 +126,92 @@ class StockTarjetas extends Page
     public function mount(): void
     {
         $saved = session('stock-navigation', []);
-        foreach (['activeTab' => 'vista', 'buscar' => 'buscar', 'estado' => 'estado', 'estadoPago' => 'estadoPago', 'historialTipo' => 'historialTipo', 'historialDesde' => 'historialDesde', 'stockPage' => 'pagina'] as $property => $query) {
+        foreach (['filtro' => 'filtro', 'buscar' => 'buscar'] as $property => $query) {
             if (! request()->has($query) && array_key_exists($property, $saved)) {
                 $this->{$property} = $saved[$property];
             }
+        }
+        if ($this->openSaleId !== '') {
+            $this->loadSale();
         }
     }
 
     public function getViewData(): array
     {
-        $this->validate(['activeTab' => 'in:inventario,pedidos,produccion,historial', 'historialDesde' => 'nullable|date', 'stockPage' => 'integer|min:1|max:100000']);
+        $this->validate(['filtro' => 'in:'.implode(',', InventoryBoard::FILTERS), 'stockPage' => 'integer|min:1|max:100000']);
+        $this->validate(['vista' => 'in:,productos,insumos,ventas', 'tab' => 'in:'.implode(',', self::TABS), 'orden' => 'in:dias,nombre', 'hoja' => 'integer|min:1|max:100000']);
+        $board = app(InventoryBoard::class);
+        $data = $board->shelf();
+        $item = $this->itemId !== '' ? $data['products']->firstWhere('id', $this->itemId) : null;
 
-        return app(BusinessLedger::class)->snapshot($this->activeTab, [
-            'buscar' => $this->buscar, 'estado' => $this->estado, 'estadoPago' => $this->estadoPago,
-            'historialTipo' => $this->historialTipo, 'historialDesde' => $this->historialDesde,
-        ], $this->stockPage) + [
-            'purchaseHistory' => $this->showPurchases ? app(BusinessLedger::class)->purchases($this->purchaseSearch, $this->purchasePage) : null,
+        return $data + [
+            'item' => $item,
+            'history' => $item && $this->tab !== 'resumen' ? $board->history($item->id, $this->tab, $this->hoja) : null,
+            'catalog' => ! $item && in_array($this->vista, ['productos', 'insumos'], true) ? $this->catalog($data['products']) : null,
+            'pending' => ! $item && $this->vista === '' ? $board->pending() : null,
+            'feed' => ! $item && $this->vista === 'ventas' ? $board->feed($this->filtro, $this->buscar, $this->stockPage) : null,
+            'orderDetail' => $this->openOrderId !== '' ? $board->order($this->openOrderId) : null,
+            'saleDetail' => $this->openSaleId !== '' ? $this->saleDetail() : null,
         ];
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['activeTab', 'buscar', 'estado', 'estadoPago', 'historialTipo', 'historialDesde'], true)) {
+        if (in_array($property, ['q', 'orden'], true)) {
+            $this->hoja = 1;
+        }
+        if (in_array($property, ['filtro', 'buscar'], true)) {
             $this->stockPage = 1;
+            session()->put('stock-navigation', ['filtro' => $this->filtro, 'buscar' => $this->buscar]);
         }
-        if ($property === 'purchaseSearch') {
-            $this->purchasePage = 1;
+    }
+
+    /**
+     * @return array{rows: Collection, pages: int}
+     */
+    private function catalog(Collection $products): array
+    {
+        $term = mb_strtolower(trim($this->q));
+        $rows = $products->filter(fn (object $p): bool => ($p->tipo === 'insumo') === ($this->vista === 'insumos')
+            && ($term === '' || str_contains(mb_strtolower($p->nombre.' '.$p->sku), $term)));
+        if ($this->orden === 'dias') {
+            // Primero lo agotado, después lo que antes se acaba; sin datos al final.
+            $rows = $rows->sortBy(fn (object $p): array => [$p->libre === 0 ? 0 : 1, $p->dias ?? PHP_INT_MAX, $p->nombre]);
         }
-        if (in_array($property, ['activeTab', 'buscar', 'estado', 'estadoPago', 'historialTipo', 'historialDesde', 'stockPage'], true)) {
-            session()->put('stock-navigation', [
-                'activeTab' => $this->activeTab, 'buscar' => $this->buscar, 'estado' => $this->estado,
-                'estadoPago' => $this->estadoPago, 'historialTipo' => $this->historialTipo,
-                'historialDesde' => $this->historialDesde, 'stockPage' => $this->stockPage,
-            ]);
-        }
+        $pages = max(1, (int) ceil($rows->count() / self::CATALOG_PER_PAGE));
+        $this->hoja = min($this->hoja, $pages);
+
+        return ['rows' => $rows->forPage($this->hoja, self::CATALOG_PER_PAGE)->values(), 'pages' => $pages];
+    }
+
+    public function show(string $vista): void
+    {
+        $this->vista = $vista;
+        $this->itemId = $this->q = $this->editingProduct = '';
+        $this->hoja = 1;
+    }
+
+    public function openItem(string $id): void
+    {
+        $this->itemId = $id;
+        $this->tab = 'resumen';
+        $this->hoja = 1;
+        $this->editingProduct = '';
+    }
+
+    public function showTab(string $tab): void
+    {
+        $this->tab = $tab;
+        $this->hoja = 1;
+    }
+
+    public function setFilter(string $filter): void
+    {
+        abort_unless(in_array($filter, InventoryBoard::FILTERS, true), 404);
+        $this->filtro = $filter;
+        $this->vista = 'ventas';
+        $this->itemId = '';
+        $this->updated('filtro');
     }
 
     public function refreshStock(): void
@@ -123,18 +219,196 @@ class StockTarjetas extends Page
         app(BusinessLedger::class)->invalidateReads();
     }
 
-    public function openPurchases(): void
+    public function openOrder(string $id): void
     {
-        $this->showPurchases = true;
-        $this->dispatch('open-modal', id: 'purchase-history');
+        $this->closeDetail();
+        $this->openOrderId = $id;
     }
 
-    #[On('close-modal')]
-    public function closePurchases(?string $id = null): void
+    public function openSale(string $id): void
     {
-        if ($id === 'purchase-history') {
-            $this->showPurchases = false;
+        $this->closeDetail();
+        $this->openSaleId = $id;
+        $this->loadSale();
+    }
+
+    public function closeDetail(): void
+    {
+        $this->openSaleId = $this->openOrderId = '';
+        $this->abonoMonto = null;
+        $this->rejectionReason = '';
+        $this->resetErrorBag();
+    }
+
+    public function editProduct(string $id): void
+    {
+        $product = app(InventoryBoard::class)->shelf()['products']->firstWhere('id', $id);
+        abort_unless($product, 404);
+        $this->resetErrorBag();
+        $this->productSettings = ['precio' => $product->precio_clp === null ? null : (string) $product->precio_clp, 'minimo' => (string) $product->minimo];
+        $this->editingProduct = $id;
+    }
+
+    public function saveProductSettings(): void
+    {
+        $data = $this->validate([
+            'productSettings.precio' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'productSettings.minimo' => ['required', 'integer', 'min:0', 'max:2147483647'],
+        ], attributes: ['productSettings.precio' => 'precio', 'productSettings.minimo' => 'mínimo'])['productSettings'];
+        abort_if($this->editingProduct === '', 404);
+        app(BusinessLedger::class)->updateProductSettings($this->editingProduct, $this->nullableInt($data['precio'] ?? null), (int) $data['minimo']);
+        $this->editingProduct = '';
+        Notification::make()->success()->title('Producto actualizado')->send();
+    }
+
+    public function createSale(): void
+    {
+        $this->openSale(app(FieldSaleService::class)->createDraft());
+    }
+
+    public function saveSale(): void
+    {
+        $this->validateSaleNames();
+        app(FieldSaleService::class)->saveDraft($this->draftId(), $this->saleLines, $this->saleClient, $this->saleLocal);
+        app(BusinessLedger::class)->invalidateReads();
+        Notification::make()->success()->title('Borrador guardado')->send();
+    }
+
+    public function confirmSale(): void
+    {
+        $this->resetErrorBag();
+        $this->validateSaleNames();
+        $sales = app(FieldSaleService::class);
+        $sales->resolve($this->saleLines, 'saleLines');
+        try {
+            $sales->confirm($this->draftId(), $this->saleLines, $this->saleClient, $this->saleLocal);
+        } catch (ValidationException $exception) {
+            $errors = $exception->errors();
+            if (isset($errors['venta']) || isset($errors['cantidad']) || isset($errors['producto_id'])) {
+                throw ValidationException::withMessages(['saleLines' => collect($errors)->flatten()->first()]);
+            }
+
+            throw $exception;
         }
+        app(BusinessLedger::class)->invalidateReads();
+        Notification::make()->success()->title('Venta confirmada')->body('Se descontó el stock.')->send();
+    }
+
+    public function deleteDraft(): void
+    {
+        $db = app(BusinessLedger::class)->connection();
+        $saleId = $this->draftId();
+        $pageId = $db->transaction(function () use ($db, $saleId): ?string {
+            $sale = $db->table('ventas')->where('id', $saleId)->where('estado', 'borrador')->lockForUpdate()->first();
+            abort_unless($sale, 403);
+            if ($sale->pagina_id) {
+                $db->table('paginas')->where('id', $sale->pagina_id)->where('venta_id', $sale->id)->update(['venta_id' => null]);
+            }
+            $db->table('ventas')->where('id', $sale->id)->delete();
+
+            return $sale->pagina_id;
+        });
+        app(PageSaleSnapshot::class)->invalidate($db);
+        app(BusinessLedger::class)->invalidateReads();
+        if ($pageId) {
+            CatalogConnection::refreshAfterWrite(CatalogConnection::remoteReads(fn (): Pagina => Pagina::findOrFail($pageId)));
+        }
+        $this->closeDetail();
+        Notification::make()->success()->title('Borrador eliminado')->send();
+    }
+
+    public function rejectSale(): void
+    {
+        abort_unless($this->openSaleId !== '', 404);
+        $page = app(RejectSaleAction::class)->handle(auth()->user(), $this->openSaleId, $this->rejectionReason);
+        app(BusinessLedger::class)->invalidateReads();
+        $this->rejectionReason = '';
+        Notification::make()->warning()
+            ->title($page ? 'Página desactivada; retirada pública pendiente' : 'Venta marcada como no concretada')
+            ->body($page ? 'Consulta Páginas para seguir la retirada. No se ajustaron pagos ni tarjetas entregadas.' : 'Se conservó el historial de la venta.')
+            ->send();
+    }
+
+    public function deliver(string $id): void
+    {
+        app(BusinessLedger::class)->fulfillOrder($id, 'entrega:'.$id);
+        Notification::make()->success()->title('Pedido entregado')->body('Se descontó el stock.')->send();
+    }
+
+    public function cancel(string $id): void
+    {
+        app(BusinessLedger::class)->cancelOrder($id, 'cancelacion:'.$id);
+        Notification::make()->success()->title('Pedido cancelado')->body('Las unidades reservadas volvieron a quedar libres.')->send();
+    }
+
+    public function registrarAbono(string $orderId): void
+    {
+        $monto = $this->validate(['abonoMonto' => ['required', 'integer', 'min:1']], attributes: ['abonoMonto' => 'monto'])['abonoMonto'];
+        app(BusinessLedger::class)->orderPayment($orderId, (int) $monto, now('America/Santiago')->toDateString(), 'abono:'.$orderId.':'.Str::uuid());
+        $this->abonoMonto = null;
+        Notification::make()->success()->title('Abono registrado en caja')->send();
+    }
+
+    public function refund(string $orderId): void
+    {
+        $order = app(InventoryBoard::class)->order($orderId)['order'] ?? null;
+        abort_unless($order && $order->pagado_clp > 0, 404);
+        app(BusinessLedger::class)->orderPayment($orderId, $order->pagado_clp, now('America/Santiago')->toDateString(), 'reembolso:'.$orderId.':'.Str::uuid(), true);
+        Notification::make()->success()->title('Devolución registrada en caja')->send();
+    }
+
+    private function loadSale(): void
+    {
+        $this->resetErrorBag();
+        $sale = app(BusinessLedger::class)->connection()->table('ventas')->where('id', $this->openSaleId)->first();
+        if (! $sale) {
+            $this->openSaleId = '';
+
+            return;
+        }
+        $this->saleLines = app(FieldSaleService::class)->linesFor($sale->estado === 'borrador' ? $sale->id : null);
+        $this->saleClient = (string) ($sale->cliente_nombre ?? '');
+        $this->saleLocal = (string) ($sale->local_nombre ?? '');
+    }
+
+    /**
+     * @return array{sale: object, catalog: ?array, summary: array, document: mixed}|null
+     */
+    private function saleDetail(): ?array
+    {
+        $db = app(BusinessLedger::class)->connection();
+        $sale = $db->table('ventas as v')->leftJoin('paginas as p', 'p.id', '=', 'v.pagina_id')
+            ->where('v.id', $this->openSaleId)->select('v.*', 'p.nombre_publico as pagina_nombre')->first();
+        if (! $sale) {
+            return null;
+        }
+        $sales = app(FieldSaleService::class);
+        $document = null;
+        if ($sale->estado === 'confirmada' && TablasContables::disponibles()) {
+            $document = CacheContable::recordar('venta-doc:'.$sale->id, fn (): ?Documento => Documento::query()->vigentes()->where('venta_id', $sale->id)->first());
+        }
+
+        return [
+            'sale' => $sale,
+            'catalog' => $sale->estado === 'borrador' ? $sales->catalog() : null,
+            'summary' => $sales->summary($sale->id),
+            'document' => $document,
+        ];
+    }
+
+    private function validateSaleNames(): void
+    {
+        $this->validate([
+            'saleClient' => ['nullable', 'string', 'max:255'],
+            'saleLocal' => ['nullable', 'string', 'max:255'],
+        ]);
+    }
+
+    private function draftId(): string
+    {
+        abort_unless($this->openSaleId !== '', 404);
+
+        return $this->openSaleId;
     }
 
     private function productForm(): array
@@ -151,7 +425,7 @@ class StockTarjetas extends Page
 
     public function productoAction(): Action
     {
-        return Action::make('producto')->label('Añadir producto')->modalDescription('Crea el producto y después registra una compra para ingresar sus existencias.')
+        return Action::make('producto')->label('Crear producto')->modalSubmitActionLabel('Crear producto')->modalDescription('Crea el producto y después registra una compra para ingresar sus existencias.')
             ->form($this->productForm())->action(function (array $data): void {
                 app(BusinessLedger::class)->createProduct($data);
                 Notification::make()->success()->title('Producto creado')->send();
@@ -172,7 +446,7 @@ class StockTarjetas extends Page
 
     public function entradaAction(): Action
     {
-        return Action::make('entrada')->label('Registrar compra / entrada')->form([
+        return Action::make('entrada')->label('Registrar compra')->modalSubmitActionLabel('Registrar compra')->fillForm(fn (array $arguments): array => ['producto_id' => $arguments['producto'] ?? null, 'pagado_clp' => 0, 'fecha' => now('America/Santiago')->toDateString(), 'clave_operacion' => (string) Str::uuid()])->form([
             Select::make('producto_id')->label('Producto')->options(fn (): array => $this->productOptions())->required()->searchable()
                 ->createOptionForm($this->productForm())
                 ->createOptionUsing(fn (array $data): string => app(BusinessLedger::class)->createProduct($data)),
@@ -185,13 +459,13 @@ class StockTarjetas extends Page
             Hidden::make('clave_operacion')->default(fn (): string => (string) Str::uuid()),
         ])->action(function (array $data): void {
             app(BusinessLedger::class)->receive($data['producto_id'], (int) $data['cantidad'], $this->nullableInt($data['costo_total_clp'] ?? null), (int) $data['pagado_clp'], $data['proveedor'] ?? null, $data['documento'] ?? null, $data['fecha'], $data['clave_operacion']);
-            Notification::make()->success()->title('Entrada registrada')->send();
+            Notification::make()->success()->title('Compra registrada')->send();
         });
     }
 
     public function reservarAction(): Action
     {
-        return Action::make('reservar')->label('Crear pedido / reserva')->form([
+        return Action::make('reservar')->label('Registrar pedido o reserva')->modalDescription('Una venta por WhatsApp, Mercado Libre u otro canal que entregarás después. Sus unidades quedan reservadas.')->modalSubmitActionLabel('Registrar pedido')->form([
             Select::make('producto_id')->label('Producto vendible')->options(fn (): array => $this->productOptions(true))->required()->searchable(),
             TextInput::make('cantidad')->numeric()->integer()->minValue(1)->required(),
             TextInput::make('precio_unitario_clp')->label('Precio por unidad CLP')->numeric()->integer()->minValue(0)->required(),
@@ -214,22 +488,46 @@ class StockTarjetas extends Page
                     $ledger->orderPayment($orderId, (int) $data['abono_inicial_clp'], now('America/Santiago')->toDateString(), $data['clave_operacion'].':abono');
                 }
             });
-            Notification::make()->success()->title('Pedido y reserva registrados')->send();
+            Notification::make()->success()->title('Pedido registrado')->send();
         });
     }
 
     public function producirAction(): Action
     {
-        return Action::make('producir')->label('Registrar acrílicos terminados')->form([
-            TextInput::make('cantidad')->label('Cantidad a fabricar')->numeric()->integer()->minValue(1)->helperText('Consume 1 Acrílico Base y 1 Chip apartado por cada unidad.')->required(),
-            TextInput::make('impresion_clp')->label('Costo total de impresión CLP')->helperText('Vacío si aún no se conoce. Si es gratis, ingresa 0.')->numeric()->integer()->minValue(0),
-            Toggle::make('impresion_pagada')->label('Impresión pagada con dinero de caja')->default(false),
-            DatePicker::make('fecha')->label('Fecha de pago')->default(now('America/Santiago')->toDateString())->required(),
-            Hidden::make('clave_operacion')->default(fn (): string => (string) Str::uuid()),
-        ])->action(function (array $data): void {
-            app(BusinessLedger::class)->produce((int) $data['cantidad'], $this->nullableInt($data['impresion_clp'] ?? null), (bool) $data['impresion_pagada'], $data['fecha'], $data['clave_operacion']);
-            Notification::make()->success()->title('Producción de acrílicos registrada')->send();
-        });
+        return Action::make('producir')->label('Fabricar acrílicos')
+            ->modalDescription('Cada acrílico personalizado usa un acrílico sin NFC y un chip NFC.')
+            ->modalSubmitActionLabel('Fabricar')
+            ->form([
+                Placeholder::make('receta')->hiddenLabel()->content(function (): HtmlString {
+                    $products = app(InventoryBoard::class)->shelf()['products']->keyBy('sku');
+                    $base = $products->get('ACR-BASE');
+                    $chip = $products->get('NFC-CHIP');
+
+                    return new HtmlString(view('filament.pages.partials.inventario-receta', [
+                        'bases' => $base->libre ?? 0,
+                        'apartados' => $chip->reservado_produccion ?? 0,
+                        'libres' => $chip->libre ?? 0,
+                    ])->render());
+                }),
+                TextInput::make('cantidad')->label('Cantidad')->numeric()->integer()->minValue(1)->default(1)->required()
+                    ->helperText(fn (): string => 'Puedes fabricar hasta '.app(InventoryBoard::class)->shelf()['capacity'].'. Si faltan chips apartados, se apartan de los libres en el mismo paso.'),
+                TextInput::make('impresion_clp')->label('Costo total de impresión CLP')->helperText('Vacío si aún no lo sabes. Si fue gratis, escribe 0.')->numeric()->integer()->minValue(0),
+                Toggle::make('impresion_pagada')->label('Ya pagué la impresión con dinero de caja')->default(false),
+                DatePicker::make('fecha')->label('Fecha del pago')->default(now('America/Santiago')->toDateString())->required(),
+                Hidden::make('clave_operacion')->default(fn (): string => (string) Str::uuid()),
+            ])->action(function (array $data): void {
+                $ledger = app(BusinessLedger::class);
+                $quantity = (int) $data['cantidad'];
+                $ledger->connection()->transaction(function () use ($ledger, $data, $quantity): void {
+                    $chip = $ledger->connection()->table('inventario_productos')->where('sku', 'NFC-CHIP')->first();
+                    $missing = $quantity - (int) ($chip->reservado_produccion ?? 0);
+                    if ($missing > 0) {
+                        $ledger->reserveProduction($missing, $data['clave_operacion'].':apartado');
+                    }
+                    $ledger->produce($quantity, $this->nullableInt($data['impresion_clp'] ?? null), (bool) $data['impresion_pagada'], $data['fecha'], $data['clave_operacion']);
+                });
+                Notification::make()->success()->title($quantity === 1 ? '1 acrílico fabricado' : $quantity.' acrílicos fabricados')->send();
+            });
     }
 
     public function apartarChipsAction(): Action
@@ -256,7 +554,7 @@ class StockTarjetas extends Page
 
     public function ajusteAction(): Action
     {
-        return Action::make('ajuste')->label('Ajuste de inventario')->color('gray')->form([
+        return Action::make('ajuste')->label('Ajustar conteo')->modalSubmitActionLabel('Ajustar')->fillForm(fn (array $arguments): array => ['producto_id' => $arguments['producto'] ?? null, 'sentido' => 'merma', 'clave_operacion' => (string) Str::uuid()])->color('gray')->form([
             Select::make('producto_id')->label('Producto')->options(fn (): array => $this->productOptions())->required(),
             Radio::make('sentido')->label('Sentido del ajuste')->options([
                 'merma' => 'Disminución / Merma (-)',
@@ -270,37 +568,6 @@ class StockTarjetas extends Page
             app(BusinessLedger::class)->adjust($data['producto_id'], $diff, $data['motivo'], $data['clave_operacion']);
             Notification::make()->success()->title('Ajuste de stock registrado')->send();
         });
-    }
-
-    public function precioAction(): Action
-    {
-        return Action::make('precio')->label('Precio sugerido')->color('gray')->form([
-            Select::make('producto_id')->label('Producto vendible')->options(fn (): array => $this->productOptions(true))->required(),
-            TextInput::make('precio_clp')->label('Precio CLP')->numeric()->integer()->minValue(0),
-        ])->action(function (array $data): void {
-            app(BusinessLedger::class)->setPrice($data['producto_id'], $this->nullableInt($data['precio_clp'] ?? null));
-            Notification::make()->success()->title('Precio actualizado')->send();
-        });
-    }
-
-    public function deliver(string $id): void
-    {
-        app(BusinessLedger::class)->fulfillOrder($id, 'entrega:'.$id);
-        Notification::make()->success()->title('Entrega registrada y stock descontado')->send();
-    }
-
-    public function cancel(string $id): void
-    {
-        app(BusinessLedger::class)->cancelOrder($id, 'cancelacion:'.$id);
-        Notification::make()->success()->title('Reserva cancelada y stock liberado')->send();
-    }
-
-    public function registrarAbono(string $orderId, int $monto, ?string $fecha = null): void
-    {
-        $fecha = $fecha ?: now('America/Santiago')->toDateString();
-        $key = 'abono:'.$orderId.':'.Str::uuid();
-        app(BusinessLedger::class)->orderPayment($orderId, $monto, $fecha, $key);
-        Notification::make()->success()->title('Abono registrado en caja')->send();
     }
 
     private function productOptions(bool $saleable = false): array

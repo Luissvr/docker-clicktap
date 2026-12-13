@@ -18,7 +18,7 @@ class ListPaginas extends ListRecords
         $savedOption = session()->get($this->getTablePerPageSessionKey());
         $recordsPerPage = (int) $savedOption;
 
-        return in_array($recordsPerPage, [10, 25, 50], true) ? $recordsPerPage : 50;
+        return in_array($recordsPerPage, [12, 24, 48], true) ? $recordsPerPage : 12;
     }
 
     public function updatedPaginaSort(): void

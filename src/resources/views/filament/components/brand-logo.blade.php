@@ -1,2 +1,1 @@
-<img class="ct-brand-full" src="{{ asset('images/clicktap-logo-transparent.png') }}" alt="ClickTap" />
-<img class="ct-brand-compact" src="{{ asset('images/clicktap-waves.png') }}" alt="ClickTap" />
+<span class="ct-wordmark" role="img" aria-label="ClickTap"><span aria-hidden="true">c</span><span class="ct-wordmark-rest" aria-hidden="true">licktap</span><span class="ct-wordmark-dot" aria-hidden="true">.</span></span>

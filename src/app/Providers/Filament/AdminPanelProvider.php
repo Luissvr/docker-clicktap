@@ -7,18 +7,18 @@ use App\Filament\Pages\Contabilidad;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PublicacionesSitio;
 use App\Filament\Pages\StockTarjetas;
-use App\Filament\Pages\Ventas;
-use App\Filament\Resources\ClienteResource\Pages\ListClientes;
 use App\Filament\Resources\PaginaResource\Pages\ListPaginas;
-use App\Support\CatalogConnection;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Assets\Theme;
+use Filament\Support\Colors\Color;
 use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -31,6 +31,25 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Azul de clicktap.app como tono 600 (el que Filament usa en botones y enlaces).
+     *
+     * @var array<int, string>
+     */
+    public const BRAND_BLUE = [
+        50 => '238, 243, 254',
+        100 => '220, 231, 253',
+        200 => '191, 210, 250',
+        300 => '147, 179, 246',
+        400 => '95, 141, 242',
+        500 => '53, 112, 240',
+        600 => '21, 89, 238',
+        700 => '15, 74, 209',
+        800 => '11, 61, 176',
+        900 => '12, 51, 138',
+        950 => '10, 33, 84',
+    ];
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -38,10 +57,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('ClickTap')
-            ->brandLogo(fn () => auth()->check()
-                ? view('filament.components.brand-logo')
-                : asset('images/clicktap-horizontal.png'))
-            ->brandLogoHeight('34px')
+            ->brandLogo(fn () => view('filament.components.brand-logo'))
+            ->brandLogoHeight('auto')
             ->login()
             ->spa()
             ->databaseTransactions()
@@ -50,27 +67,34 @@ class AdminPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->breadcrumbs(false)
             ->globalSearch(false)
-            ->sidebarWidth('186px')
-            ->collapsedSidebarWidth('72px')
-            ->sidebarCollapsibleOnDesktop()
-            ->collapsibleNavigationGroups(false)
-            ->font('Inter', url: asset('build/admin/fonts.css'), provider: LocalFontProvider::class)
-            ->theme(asset('build/admin/theme.css').'?v='.(file_exists(public_path('build/admin/theme.css')) ? filemtime(public_path('build/admin/theme.css')) : time()))
+            // La navegación es la barra superior propia (top-nav); no hay menú lateral.
+            ->navigation(false)
+            ->font('Inter', url: '/build/admin/fonts.css', provider: LocalFontProvider::class)
+            ->theme(Theme::make('clicktap-admin')->html(fn (): string => self::themeUrl()))
             ->colors([
-                'primary' => '#B6FF00',
+                'primary' => self::BRAND_BLUE,
+                'gray' => Color::Slate,
+            ])
+            ->navigationGroups([
+                NavigationGroup::make('Operación'),
+                NavigationGroup::make('Administración'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->pages([
                 Dashboard::class,
-                Ventas::class,
                 StockTarjetas::class,
                 Contabilidad::class,
                 PublicacionesSitio::class,
                 ConfiguracionPrecios::class,
             ])
             ->renderHook(
-                PanelsRenderHook::TOPBAR_START,
-                fn () => view('filament.components.header-title')
+                PanelsRenderHook::PAGE_START,
+                fn () => view('filament.components.section-tabs')
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_BEFORE,
+                fn (): string => auth()->check() ? Blade::render('@include("filament.components.top-nav")') : ''
             )
             ->renderHook(
                 PanelsRenderHook::PAGE_START,
@@ -78,25 +102,12 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 TablesRenderHook::TOOLBAR_START,
-                fn () => view('filament.components.clientes-toolbar'),
-                scopes: ListClientes::class
-            )
-            ->renderHook(
-                TablesRenderHook::TOOLBAR_START,
                 fn () => view('filament.components.paginas-toolbar'),
                 scopes: ListPaginas::class
             )
             ->renderHook(
-                PanelsRenderHook::SIDEBAR_NAV_START,
-                fn (): string => CatalogConnection::enabled() && auth()->check()
-                    ? Blade::render('@livewire("catalog-sync-status")')
-                    : ''
-            )
-            ->renderHook(
-                PanelsRenderHook::SIDEBAR_FOOTER,
-                fn (): string => auth()->check()
-                    ? Blade::render('@include("filament.components.sidebar-user-profile")')
-                    : ''
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.components.nav-motion')
             )
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->middleware([
@@ -113,5 +124,19 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    /**
+     * Dirección del tema calculada al dibujar la página, no al registrar el panel.
+     *
+     * El panel se registra antes de que TrustProxies lea X-Forwarded-Proto; si la dirección
+     * se calculara entonces, detrás de Cloudflare Tunnel saldría con http:// y el navegador
+     * bloquearía la hoja de estilos por contenido mixto.
+     */
+    private static function themeUrl(): string
+    {
+        $path = public_path('build/admin/theme.css');
+
+        return asset('build/admin/theme.css').'?v='.(file_exists($path) ? filemtime($path) : time());
     }
 }

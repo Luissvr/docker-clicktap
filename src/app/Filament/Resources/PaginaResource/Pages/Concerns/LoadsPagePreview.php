@@ -16,8 +16,12 @@ trait LoadsPagePreview
         );
     }
 
-    public function updatedData(mixed $value, mixed $key = null): void
+    public function renderFinalPagePreview(): string
     {
-        $this->loadPagePreview();
+        return PagePreviewCompiler::compile(
+            $this->data ?? [],
+            $this->form->getRecord(),
+            standalone: true,
+        );
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Pagina;
 use App\Models\User;
 use App\Support\LogoPalette;
 use App\Support\PagePreviewCompiler;
+use App\Support\PublicationQueue;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -35,14 +36,15 @@ class AdminPanelTest extends TestCase
             ->fillForm([
                 'nombre_publico' => 'Local Demo',
                 'slug' => 'local-demo',
-                'activo' => false,
+                'activo' => true,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseCount('clientes', 0);
         $this->assertDatabaseHas('locales', ['nombre_interno' => 'Local Demo', 'cliente_id' => null]);
-        $this->assertDatabaseHas('paginas', ['slug' => 'local-demo', 'activo' => false]);
+        $this->assertDatabaseHas('paginas', ['slug' => 'local-demo', 'activo' => false, 'estado_comercial' => 'por_vender', 'publicacion_estado' => 'sin_publicar']);
+        $this->assertSame(0, app(PublicationQueue::class)->status()['pendingCount']);
     }
 
     public function test_page_form_rejects_more_than_150_description_words(): void
@@ -160,7 +162,7 @@ class AdminPanelTest extends TestCase
             ->fillForm([
                 'nombre_publico' => 'Barbería Vintage',
                 'slug' => 'barberia-vintage',
-                'tema' => 'barber',
+                'tema' => 'default',
                 'tipografia' => 'poppins',
                 'activo' => false,
                 'enlaces' => [
@@ -196,15 +198,148 @@ class AdminPanelTest extends TestCase
             ->assertSee('Agendar por WhatsApp', false);
     }
 
+    public function test_review_link_is_created_from_its_own_place_id(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $component = Livewire::test(CreatePagina::class)
+            ->fillForm(['nombre_publico' => 'Reseñas', 'slug' => 'resenas'])
+            ->fillForm(['enlaces' => []])
+            ->call('addLinkOfType', 'review');
+        $key = array_key_first($component->get('data.enlaces'));
+
+        $component->set('data.contenido_extra.place_id', 'ChIJ_Resena_123')
+            ->assertSee('Place ID de Google')
+            ->assertDontSee('Destino (URL)')
+            ->assertDontSee('Copiar texto al pulsar')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $link = Pagina::where('slug', 'resenas')->firstOrFail()->enlaces()->sole();
+        $this->assertSame('https://search.google.com/local/writereview?placeid=ChIJ_Resena_123', $link->url);
+        $this->assertFalse($link->copiar_texto);
+    }
+
+    public function test_existing_review_place_id_can_be_edited_without_the_page_place_id(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Pagina::factory()->create([
+            'tema' => 'comercio',
+            'contenido_extra' => ['place_id' => 'ChIJ_Obsoleto', 'tagline' => 'Una frase'],
+        ]);
+        $link = $page->enlaces()->create([
+            'tipo' => 'review', 'url' => 'https://search.google.com/local/writereview?placeid=ChIJ_Anterior',
+            'posicion' => 0, 'activo' => true,
+        ]);
+        $component = Livewire::test(EditPagina::class, ['record' => $page->getRouteKey()]);
+        $key = array_key_first($component->get('data.enlaces'));
+
+        $component->assertSet("data.enlaces.{$key}.place_id", 'ChIJ_Anterior')
+            ->set("data.enlaces.{$key}.place_id", 'ChIJ_Nuevo')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('https://search.google.com/local/writereview?placeid=ChIJ_Nuevo', $link->fresh()->url);
+        $this->assertArrayNotHasKey('place_id', $page->fresh()->contenido_extra);
+        $this->assertSame('Una frase', $page->fresh()->contenido_extra['tagline']);
+        $this->assertSame(1, app(PublicationQueue::class)->status()['pendingCount']);
+    }
+
+    public function test_empty_transfer_can_be_saved_active_and_renders_as_a_button(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Livewire::test(CreatePagina::class)
+            ->fillForm([
+                'nombre_publico' => 'Transferencia pendiente', 'slug' => 'transferencia-pendiente',
+                'enlaces' => [['tipo' => 'transferencia', 'activo' => true, 'texto_copia' => null]],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $page = Pagina::where('slug', 'transferencia-pendiente')->firstOrFail();
+        $link = $page->enlaces()->sole();
+        $this->assertTrue($link->activo);
+        $this->assertTrue($link->copiar_texto);
+        $this->get(route('paginas.preview', $page))->assertOk()
+            ->assertSee('type="button" data-copy-text=""', false)
+            ->assertDontSee('<span class="link-button link-button--disabled">', false);
+        $html = PagePreviewCompiler::compile([], $page);
+        $this->assertStringContainsString('type="button" data-copy-text=""', $html);
+    }
+
+    public function test_both_appearance_modes_show_description_and_only_explicit_review_links(): void
+    {
+        foreach (['comercio', 'default'] as $theme) {
+            $html = PagePreviewCompiler::compile([
+                'tema' => $theme, 'descripcion' => "Descripción del negocio\nSegunda línea",
+                'contenido_extra' => ['place_id' => 'ChIJ_Obsoleto'],
+                'enlaces' => [['tipo' => 'review', 'place_id' => 'ChIJ_Enlace', 'activo' => true]],
+            ]);
+            $this->assertStringContainsString('<body class="theme-'.$theme.'">', $html);
+            $this->assertStringContainsString("Descripción del negocio\nSegunda línea", $html);
+            $this->assertStringContainsString('writereview?placeid=ChIJ_Enlace', $html);
+            $this->assertStringNotContainsString('ChIJ_Obsoleto', $html);
+        }
+    }
+
+    public function test_switching_appearance_rebuilds_the_layout_and_keeps_the_tagline_without_saving(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $component = Livewire::test(CreatePagina::class)
+            ->fillForm([
+                'nombre_publico' => 'Negocio de prueba', 'slug' => 'negocio-de-prueba',
+                'tema' => 'comercio', 'descripcion' => 'Descripción visible',
+                'contenido_extra' => ['tagline' => 'Frase bajo el nombre'],
+            ])
+            ->call('loadPagePreview');
+
+        foreach (['default', 'comercio', 'default'] as $theme) {
+            $component->set('data.tema', $theme);
+            $component->call('loadPagePreview');
+            $html = $component->get('compiledPagePreviewHtml');
+            $this->assertStringContainsString('<body class="theme-'.$theme.'">', $html);
+            $this->assertStringContainsString('<p class="tagline">Frase bajo el nombre</p>', $html);
+            $this->assertLessThan(strpos($html, 'Descripción visible'), strpos($html, 'Frase bajo el nombre'));
+            $this->assertSame($theme === 'default', str_contains($html, '<div class="footer-brand">'));
+        }
+
+        $component->set('data.contenido_extra.tagline', 'Frase actualizada');
+        $component->call('loadPagePreview');
+        $this->assertStringContainsString('<p class="tagline">Frase actualizada</p>', $component->get('compiledPagePreviewHtml'));
+        $this->assertDatabaseCount('paginas', 0);
+    }
+
+    public function test_standalone_preview_uses_the_selected_layout_and_keeps_the_tagline(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Pagina::factory()->create([
+            'tema' => 'comercio', 'descripcion' => 'Descripción visible',
+            'contenido_extra' => ['tagline' => 'Frase bajo el nombre'],
+        ]);
+
+        foreach (['comercio', 'default'] as $theme) {
+            $page->update(['tema' => $theme]);
+            $response = $this->get(route('paginas.preview', $page))->assertOk()
+                ->assertSee('<body class="theme-'.$theme.'">', false)
+                ->assertSee('<p class="tagline">Frase bajo el nombre</p>', false)
+                ->assertSeeInOrder(['Frase bajo el nombre', 'Descripción visible']);
+            $this->assertSame($theme === 'default', str_contains($response->getContent(), '<div class="footer-brand">'));
+        }
+    }
+
     public function test_add_link_button_adds_an_editable_link_on_create_page(): void
     {
         $this->actingAs(User::factory()->create());
 
-        Livewire::test(CreatePagina::class)
-            ->assertSet('data.enlaces', [])
-            ->callFormComponentAction('enlaces', 'add')
-            ->assertCount('data.enlaces', 1)
-            ->assertSee('Nuevo enlace');
+        $component = Livewire::test(CreatePagina::class)
+            ->assertCount('data.enlaces', 2)
+            ->call('addLinkOfType', 'whatsapp')
+            ->assertCount('data.enlaces', 3)
+            ->assertSee('WhatsApp');
+
+        $newKey = $component->get('expandedLinkKey');
+        $repeater = $component->instance()->form->getComponent('data.enlaces');
+
+        $this->assertFalse($repeater->isCollapsed($repeater->getChildComponentContainers()[$newKey]));
     }
 
     public function test_order_mode_selects_one_link_at_a_time_and_restores_collapse_arrows(): void
@@ -216,9 +351,10 @@ class AdminPanelTest extends TestCase
                 'nombre_publico' => 'Orden manual',
                 'slug' => 'orden-manual',
             ])
-            ->callFormComponentAction('enlaces', 'add')
-            ->callFormComponentAction('enlaces', 'add')
-            ->callFormComponentAction('enlaces', 'add')
+            ->fillForm(['enlaces' => []])
+            ->call('addLinkOfType', 'web')
+            ->call('addLinkOfType', 'web')
+            ->call('addLinkOfType', 'web')
             ->assertFormComponentActionHidden('enlaces', 'seleccionarEnlaceOrden');
 
         $keys = array_keys($component->get('data.enlaces'));
@@ -443,6 +579,43 @@ class AdminPanelTest extends TestCase
             ->assertOk()
             ->assertSee('class="description description--unbroken"', false)
             ->assertSee('text-justify: inter-character', false);
+    }
+
+    public function test_final_preview_can_open_during_creation_without_saving_or_validating_the_form(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Livewire::test(CreatePagina::class)
+            ->assertSee('Abrir vista')
+            ->fillForm([
+                'nombre_publico' => 'Borrador sin guardar', 'slug' => '',
+                'tema' => 'default', 'contenido_extra' => ['tagline' => 'Frase del borrador'],
+            ])
+            ->call('renderFinalPagePreview')
+            ->assertHasNoErrors()
+            ->assertReturned(fn (string $html): bool => str_contains($html, '<body class="theme-default">')
+                && str_contains($html, 'Borrador sin guardar')
+                && str_contains($html, 'Frase del borrador')
+                && str_contains($html, 'navigator.clipboard.writeText'));
+
+        $this->assertDatabaseCount('paginas', 0);
+        $this->assertDatabaseCount('locales', 0);
+    }
+
+    public function test_final_preview_uses_unsaved_edits_without_changing_the_saved_page(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Pagina::factory()->create(['nombre_publico' => 'Nombre guardado', 'tema' => 'comercio']);
+
+        Livewire::test(EditPagina::class, ['record' => $page->getRouteKey()])
+            ->assertSee('Abrir vista')
+            ->fillForm(['nombre_publico' => 'Cambio sin guardar', 'tema' => 'default'])
+            ->call('renderFinalPagePreview')
+            ->assertHasNoErrors()
+            ->assertReturned(fn (string $html): bool => str_contains($html, 'Cambio sin guardar')
+                && str_contains($html, '<body class="theme-default">'));
+
+        $this->assertSame('Nombre guardado', $page->fresh()->nombre_publico);
+        $this->assertSame('comercio', $page->fresh()->tema);
     }
 
     public function test_page_preview_only_compiles_when_requested(): void

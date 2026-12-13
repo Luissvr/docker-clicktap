@@ -12,6 +12,6 @@
 
     <div class="ct-paginas-toolbar-control ct-paginas-toolbar-limit">
         <span>Mostrar</span>
-        <x-filter-select model="tableRecordsPerPage" label="Páginas por vista" :options="[10 => '10 por página', 25 => '25 por página', 50 => '50 por página']" />
+        <x-filter-select model="tableRecordsPerPage" label="Páginas por vista" :options="[12 => '12 por página', 24 => '24 por página', 48 => '48 por página']" />
     </div>
 </div>

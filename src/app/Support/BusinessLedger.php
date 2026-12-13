@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Pagina;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,8 @@ class BusinessLedger
     public function initializeCatalog(): void
     {
         $items = [
-            ['TAR-GOOGLE', 'Tarjeta Google', 'terminado', true],
+            ['TAR-GOOGLE', 'Tarjeta Google NFC', 'terminado', true],
+            ['TAR-GOOGLE-QR', 'Tarjeta Google NFC + QR', 'terminado', true],
             ['ACR-BASE', 'Acrílico sin NFC', 'insumo', false],
             ['NFC-CHIP', 'Chip NFC', 'insumo', true],
             ['ACR-PERSONALIZADO', 'Acrílico personalizado con NFC', 'terminado', true],
@@ -35,12 +37,28 @@ class BusinessLedger
                 ]);
             }
         }, 3);
+        $this->invalidateReads();
     }
 
     public function setPrice(string $productId, ?int $price): void
     {
         $this->connection()->table('inventario_productos')->where('id', $productId)
             ->update(['precio_clp' => $price, 'updated_at' => now()]);
+        $this->invalidateReads();
+    }
+
+    /**
+     * Cambia el precio de venta y el mínimo de aviso de un producto, sin tocar su stock.
+     */
+    public function updateProductSettings(string $productId, ?int $price, int $minimum): void
+    {
+        $this->nonnegative($price, 'precio_clp');
+        $this->nonnegative($minimum, 'minimo');
+        $updated = $this->connection()->table('inventario_productos')->where('id', $productId)
+            ->update(['precio_clp' => $price, 'minimo' => $minimum, 'updated_at' => now()]);
+        if ($updated === 0) {
+            $this->invalid('producto_id', 'El producto ya no existe.');
+        }
         $this->invalidateReads();
     }
 
@@ -237,25 +255,30 @@ class BusinessLedger
 
     public function confirmFieldSale(string $saleId): void
     {
-        $this->connection()->transaction(function () use ($saleId): void {
+        $pageId = $this->connection()->transaction(function () use ($saleId): ?string {
             $sale = $this->connection()->table('ventas')->where('id', $saleId)->lockForUpdate()->first();
             if (! $sale) {
                 $this->invalid('venta', 'La venta ya no está disponible.');
             }
             if ($sale->estado === 'confirmada') {
-                return;
+                return $sale->pagina_id;
             }
             if ($sale->estado !== 'borrador' || trim($sale->cliente_nombre ?? '') === '') {
                 $this->invalid('venta', 'La venta requiere el nombre del cliente y debe seguir en borrador.');
             }
+            if ($sale->pagina_id) {
+                $page = $this->connection()->table('paginas')->where('id', $sale->pagina_id)->lockForUpdate()->first();
+                abort_unless($page && $page->estado_comercial === 'por_vender', 409, 'La página ya no está Por vender.');
+            }
 
             $items = $this->connection()->table('venta_items')->where('venta_id', $saleId)->orderBy('id')->get();
-            $card = $this->sku('TAR-GOOGLE');
+            $saleable = $this->connection()->table('inventario_productos')
+                ->whereIn('sku', array_keys(FieldSaleService::PRODUCTS))->pluck('id')->all();
             if ((int) $items->sum('cantidad') !== (int) $sale->cantidad_tarjetas || $items->isEmpty()) {
-                $this->invalid('venta', 'Selecciona una cantidad válida de tarjetas Google.');
+                $this->invalid('venta', 'Elige al menos un producto con una cantidad válida.');
             }
-            if ($items->contains(fn (object $item): bool => $item->producto_id !== $card->id || (int) $item->cantidad < 1)) {
-                $this->invalid('venta', 'Esta venta solo admite tarjetas Google.');
+            if ($items->contains(fn (object $item): bool => ! in_array($item->producto_id, $saleable, true) || (int) $item->cantidad < 1)) {
+                $this->invalid('venta', 'Esta venta solo admite tarjetas Google y acrílicos personalizados.');
             }
             if ((int) $items->sum(fn (object $item): int => (int) $item->cantidad * (int) $item->precio_unitario_clp) !== (int) $sale->precio_recibido_clp) {
                 $this->invalid('venta', 'El total recibido no coincide con el detalle de la venta.');
@@ -285,7 +308,20 @@ class BusinessLedger
                 'confirmada_en' => now('America/Santiago'),
                 'updated_at' => now(),
             ]);
+            if ($sale->pagina_id) {
+                $this->connection()->table('paginas')->where('id', $sale->pagina_id)->update([
+                    'estado_comercial' => 'vendida', 'revision' => $this->connection()->raw('revision + 1'),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            return $sale->pagina_id;
         }, 3);
+        app(PageSaleSnapshot::class)->invalidate($this->connection());
+        if ($pageId) {
+            $page = CatalogConnection::remoteReads(fn (): Pagina => Pagina::findOrFail($pageId));
+            CatalogConnection::refreshAfterWrite($page);
+        }
     }
 
     public function fulfillOrder(string $orderId, string $key): void
@@ -558,6 +594,12 @@ class BusinessLedger
 
     public function finances(?string $from = null, ?string $to = null): array
     {
+        return app(InventoryReadCache::class)->remember($this->connection(), 'finances:'.json_encode([$from, $to]),
+            fn (): array => $this->readFinances($from, $to));
+    }
+
+    private function readFinances(?string $from, ?string $to): array
+    {
         $db = $this->connection();
         $salesQuery = $db->table('inventario_pedidos')->where('estado', 'entregado');
         if ($from) {
@@ -567,7 +609,6 @@ class BusinessLedger
             $salesQuery->whereDate('entregado_en', '<=', $to);
         }
         $sales = $salesQuery->get();
-        $lots = $db->table('inventario_lotes')->where('cantidad_restante', '>', 0)->get();
         $purchases = $db->table('inventario_compras as c')
             ->join('inventario_productos as i', 'i.id', '=', 'c.producto_id')
             ->select('c.*', 'i.nombre as producto_nombre', 'i.sku as producto_sku')
@@ -642,24 +683,31 @@ class BusinessLedger
             return $p->minimo > 0 && $free <= $p->minimo;
         });
 
-        $receivables = $db->table('inventario_pedidos as p')
-            ->leftJoinSub($this->orderPayments(), 'payments', 'payments.pedido_id', '=', 'p.id')
-            ->where('p.estado', 'entregado')
-            ->selectRaw('COALESCE(SUM(p.cantidad * p.precio_unitario_clp - COALESCE(payments.pagado, 0)), 0) AS saldo')
-            ->value('saldo');
+        // Los totales viajan en una sola consulta: cada ida a la base remota cuesta ~0,2 s.
+        $openLots = fn () => $db->table('inventario_lotes')->where('cantidad_restante', '>', 0);
+        $totals = $db->query()
+            ->selectSub($db->table('caja_movimientos')->selectRaw('COALESCE(SUM(monto_clp), 0)'), 'cash')
+            ->selectSub($db->table('inventario_pedidos as p')
+                ->leftJoinSub($this->orderPayments(), 'payments', 'payments.pedido_id', '=', 'p.id')
+                ->where('p.estado', 'entregado')
+                ->selectRaw('COALESCE(SUM(p.cantidad * p.precio_unitario_clp - COALESCE(payments.pagado, 0)), 0)'), 'receivables')
+            ->selectSub($db->table('inventario_compras')->whereNotNull('costo_total_clp')
+                ->selectRaw('COALESCE(SUM(costo_total_clp - pagado_clp), 0)'), 'payables')
+            ->selectSub($openLots()->selectRaw('COALESCE(SUM(costo_restante_clp), 0)'), 'inventory_value')
+            ->selectSub($openLots()->whereNull('costo_restante_clp')->selectRaw('COUNT(*)'), 'unknown_lots')
+            ->first();
 
         return [
-            'cash' => $db->table('caja_movimientos')->sum('monto_clp'),
+            'cash' => (int) $totals->cash,
             'revenue' => $sales->sum(fn ($order): int => $order->cantidad * $order->precio_unitario_clp),
             'knownCost' => $sales->whereNotNull('costo_vendido_clp')->sum('costo_vendido_clp'),
             'unknownCosts' => $sales->whereNull('costo_vendido_clp')->count(),
             'expenses' => -$periodEntries->where('tipo', 'gasto')->sum('monto_clp'),
             'collections' => $periodEntries->where('tipo', 'cobro_venta')->sum('monto_clp'),
-            'receivables' => (int) $receivables,
-            'payables' => $db->table('inventario_compras')->whereNotNull('costo_total_clp')
-                ->selectRaw('COALESCE(SUM(costo_total_clp - pagado_clp), 0) AS saldo')->value('saldo'),
-            'inventoryValue' => $lots->whereNotNull('costo_restante_clp')->sum('costo_restante_clp'),
-            'unknownLots' => $lots->whereNull('costo_restante_clp')->count(),
+            'receivables' => (int) $totals->receivables,
+            'payables' => (int) $totals->payables,
+            'inventoryValue' => (int) $totals->inventory_value,
+            'unknownLots' => (int) $totals->unknown_lots,
             'entries' => $periodEntries->take(100),
             'purchases' => $purchases,
             'orders' => $allOrders,

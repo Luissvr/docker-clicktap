@@ -21,7 +21,12 @@ class LocalNegocioResource extends Resource
 
     protected static ?string $navigationLabel = 'Locales de negocio';
 
+    protected static ?string $navigationGroup = 'Operación';
+
     protected static ?int $navigationSort = 3;
+
+    /** Los locales se gestionan desde Clientes; sus formularios siguen disponibles por URL. */
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $modelLabel = 'local';
 

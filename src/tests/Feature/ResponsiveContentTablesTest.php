@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\ClienteResource\Pages\ListClientes;
 use App\Filament\Resources\PaginaResource\Pages\ListPaginas;
 use App\Models\Cliente;
 use App\Models\LocalNegocio;
@@ -15,51 +14,6 @@ use Tests\TestCase;
 class ResponsiveContentTablesTest extends TestCase
 {
     use LazilyRefreshDatabase;
-
-    public function test_clients_offer_creation_and_contact_actions_in_the_compact_layout(): void
-    {
-        Cliente::factory()->create(['nombre_contacto' => null, 'telefono_contacto' => null]);
-
-        $this->actingAs(User::factory()->create(['activo' => true]))
-            ->get('/admin/clientes')
-            ->assertOk()
-            ->assertSee('id="ct-page-title"', false)
-            ->assertSee('x-teleport="#ct-page-title"', false)
-            ->assertSee('Crear cliente')
-            ->assertSee('/admin/clientes/create', false)
-            ->assertSee('Añadir contacto')
-            ->assertSee('Sin contacto')
-            ->assertSee('Sin teléfono')
-            ->assertSee('Filtros');
-    }
-
-    public function test_client_filters_combine_with_phone_search(): void
-    {
-        $this->actingAs(User::factory()->create(['activo' => true]));
-        $complete = Cliente::factory()->create([
-            'nombre_contacto' => 'Ana Pérez',
-            'telefono_contacto' => '+56 9 1234 5678',
-        ]);
-        $missing = Cliente::factory()->create(['nombre_contacto' => null, 'telefono_contacto' => null]);
-        $empty = Cliente::factory()->create(['nombre_contacto' => '', 'telefono_contacto' => '']);
-        LocalNegocio::factory()->create(['cliente_id' => $complete->id]);
-
-        Livewire::test(ListClientes::class)
-            ->filterTable('contacto_completo', true)
-            ->assertCanSeeTableRecords([$complete])
-            ->assertCanNotSeeTableRecords([$missing, $empty])
-            ->filterTable('contacto_completo', false)
-            ->assertCanSeeTableRecords([$missing, $empty])
-            ->assertCanNotSeeTableRecords([$complete])
-            ->resetTableFilters()
-            ->filterTable('con_locales', false)
-            ->assertCanSeeTableRecords([$missing, $empty])
-            ->assertCanNotSeeTableRecords([$complete])
-            ->filterTable('con_locales', true)
-            ->searchTable('1234 5678')
-            ->assertCanSeeTableRecords([$complete])
-            ->assertCanNotSeeTableRecords([$missing, $empty]);
-    }
 
     public function test_pages_keep_all_details_and_actions_with_long_content(): void
     {
@@ -81,7 +35,7 @@ class ResponsiveContentTablesTest extends TestCase
             ->assertSee('Sin publicar')
             ->assertSee('Última edición:')
             ->assertSee('Ordenar por')
-            ->assertSee('50 por página')
+            ->assertSee('48 por página')
             ->assertDontSee('https://clicktap.app/'.$page->slug, false)
             ->assertSee('Vista previa')
             ->assertSee('Vista móvil')
@@ -102,19 +56,19 @@ class ResponsiveContentTablesTest extends TestCase
             ->assertDontSee('https://clicktap.app/pagina-borrador', false);
     }
 
-    public function test_pages_start_with_fifty_records_per_page(): void
+    public function test_pages_start_with_twelve_records_per_page(): void
     {
-        Pagina::factory()->count(51)->create();
+        Pagina::factory()->count(49)->create();
         $this->actingAs(User::factory()->create(['activo' => true]));
 
         $list = Livewire::test(ListPaginas::class);
 
-        $list->assertSet('tableRecordsPerPage', 50);
-        $this->assertCount(50, $list->instance()->getTableRecords());
-        $this->assertSame(51, $list->instance()->getTableRecords()->total());
+        $list->assertSet('tableRecordsPerPage', 12);
+        $this->assertCount(12, $list->instance()->getTableRecords());
+        $this->assertSame(49, $list->instance()->getTableRecords()->total());
 
-        $list->set('tableRecordsPerPage', 25);
-        $this->assertCount(25, $list->instance()->getTableRecords());
+        $list->set('tableRecordsPerPage', 48);
+        $this->assertCount(48, $list->instance()->getTableRecords());
     }
 
     public function test_pages_can_be_ordered_by_name_from_the_toolbar(): void

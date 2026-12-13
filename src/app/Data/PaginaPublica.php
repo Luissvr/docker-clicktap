@@ -4,8 +4,9 @@ namespace App\Data;
 
 use App\Models\EnlacePagina;
 use App\Models\Pagina;
-use App\Support\LinkTypeHelper;
+use App\Support\MenuFile;
 use App\Support\PageAppearance;
+use App\Support\TransferBank;
 
 final readonly class PaginaPublica
 {
@@ -55,37 +56,13 @@ final readonly class PaginaPublica
         if ($schedule = trim((string) ($extra['schedule'] ?? ''))) {
             $highlights[] = ['id' => 'schedule', 'icon' => 'schedule', 'label' => 'Horario', 'value' => $schedule];
         }
-        $transferLogo = match ($extra['transfer_logo'] ?? 'none') {
-            'bancoestado' => '/logo-bancoestado.svg',
-            'mercado-libre' => '/logo-mercado-libre.png',
-            default => null,
-        };
+        $fallbackTransferLogo = TransferBank::publicLogo($extra['transfer_logo'] ?? 'none');
 
         $links = $pagina->enlaces
             ->where('activo', true)
-            ->map(fn (EnlacePagina $enlace): array => self::link($enlace, $transferLogo))
+            ->map(fn (EnlacePagina $enlace): array => self::link($enlace, $fallbackTransferLogo, (string) $pagina->slug))
             ->values()
             ->all();
-        $placeId = trim((string) ($extra['place_id'] ?? ''));
-        $reviewUrl = $pagina->tema === 'comercio' ? LinkTypeHelper::reviewUrlFromPlaceId($placeId) : null;
-        if ($reviewUrl !== null) {
-            $reviewIndex = collect($links)->search(fn (array $link): bool => ($link['type'] ?? null) === 'review');
-            if ($reviewIndex === false) {
-                $links[] = [
-                    'type' => 'review',
-                    'name' => 'Reseña Google',
-                    'icon' => 'review',
-                    'label' => 'Dejar una reseña',
-                    'href' => $reviewUrl,
-                    'copyText' => null,
-                    'logo' => null,
-                    'isDisabled' => false,
-                ];
-            } else {
-                $links[$reviewIndex]['href'] = $reviewUrl;
-                $links[$reviewIndex]['isDisabled'] = false;
-            }
-        }
 
         $appearance = PageAppearance::resolve([
             'color_fondo' => $pagina->color_fondo,
@@ -127,24 +104,33 @@ final readonly class PaginaPublica
     }
 
     /** @return array<string, mixed> */
-    private static function link(EnlacePagina $enlace, ?string $transferLogo = null): array
+    private static function link(EnlacePagina $enlace, ?string $fallbackTransferLogo = null, string $slug = ''): array
     {
         $type = (string) $enlace->tipo;
-        $url = trim((string) $enlace->url);
-        $copyText = $enlace->copiar_texto ? trim((string) $enlace->texto_copia) : '';
+        $url = match ($type) {
+            'transferencia' => '',
+            'menu' => (string) MenuFile::publicPath($slug, $enlace->archivo_path),
+            default => trim((string) $enlace->url),
+        };
+        $copyText = ($type === 'transferencia' || ($type !== 'review' && $enlace->copiar_texto)) ? trim((string) $enlace->texto_copia) : '';
 
         return [
             'type' => $type,
             'name' => trim((string) $enlace->nombre) ?: null,
             'icon' => match ($type) {
-                'whatsapp', 'instagram', 'facebook', 'review', 'location' => $type,
+                'whatsapp', 'instagram', 'tiktok', 'facebook', 'review', 'location' => $type,
+                'menu' => 'book',
                 default => 'contact',
             },
             'label' => trim((string) ($enlace->etiqueta ?: $enlace->nombre)) ?: self::defaultLabel($type),
             'href' => $url !== '' ? $url : null,
-            'copyText' => $copyText !== '' ? $copyText : null,
-            'logo' => $type === 'transferencia' ? $transferLogo : null,
-            'isDisabled' => $url === '' && $copyText === '',
+            'copyText' => $type === 'transferencia' || $copyText !== '' ? $copyText : null,
+            'logo' => $type === 'transferencia'
+                ? (TransferBank::publicLogo($enlace->banco_transferencia) ?? $fallbackTransferLogo)
+                : null,
+            'fileKind' => $type === 'menu' ? MenuFile::kind($enlace->archivo_path) : null,
+            'opensInNewTab' => $type === 'menu' ? true : null,
+            'isDisabled' => $type !== 'transferencia' && $url === '' && $copyText === '',
         ];
     }
 
@@ -153,10 +139,12 @@ final readonly class PaginaPublica
         return match ($type) {
             'whatsapp' => 'WhatsApp',
             'instagram' => 'Instagram',
+            'tiktok' => 'TikTok',
             'facebook' => 'Facebook',
             'review' => 'Escribir una reseña',
             'location' => 'Cómo llegar',
             'transferencia' => 'Copiar datos de transferencia',
+            'menu' => 'Ver menú',
             'web' => 'Sitio web',
             default => 'Enlace',
         };

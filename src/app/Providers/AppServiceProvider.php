@@ -2,9 +2,18 @@
 
 namespace App\Providers;
 
+use App\Models\Contabilidad\Asiento;
+use App\Models\Contabilidad\Cuenta;
+use App\Models\Contabilidad\Declaracion;
+use App\Models\Contabilidad\Documento;
+use App\Models\Contabilidad\Pago;
+use App\Models\Contabilidad\Tercero;
+use App\Policies\RegistroContablePolicy;
 use App\Support\CatalogConnection;
 use App\Support\CatalogModelSynth;
+use App\Support\Contabilidad\CacheContable;
 use Filament\Forms\Components\Select;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -32,6 +41,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Select::configureUsing(fn (Select $select): Select => $select->native(false));
+        config(['livewire.navigate.progress_bar_color' => '#1559EE']);
+
+        foreach ([Tercero::class, Cuenta::class, Documento::class, Pago::class] as $modelo) {
+            Gate::policy($modelo, RegistroContablePolicy::class);
+        }
+
+        foreach ([Tercero::class, Cuenta::class, Documento::class, Pago::class, Asiento::class, Declaracion::class] as $modelo) {
+            $modelo::saved(fn ($registro) => CacheContable::alGuardar($registro));
+            $modelo::deleted(fn ($registro) => CacheContable::alGuardar($registro));
+        }
 
         if (CatalogConnection::enabled()) {
             CatalogConnection::configure();

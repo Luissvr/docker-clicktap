@@ -6,13 +6,8 @@ use Tests\TestCase;
 
 class PublishedPageTemplateTest extends TestCase
 {
-    /**
-     * A basic feature test example.
-     */
-    public function test_example(): void
+    public function test_the_panel_server_does_not_render_a_public_home_page(): void
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertRedirect('/admin');
     }
 }

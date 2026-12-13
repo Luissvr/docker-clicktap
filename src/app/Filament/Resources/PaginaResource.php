@@ -5,10 +5,14 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PaginaResource\Pages;
 use App\Models\Pagina;
 use App\Support\LinkTypeHelper;
+use App\Support\LogoCache;
 use App\Support\LogoPalette;
+use App\Support\MenuFile;
 use App\Support\PageAppearance;
 use App\Support\PageDescription;
+use App\Support\PageTrash;
 use App\Support\PublicationQueue;
+use App\Support\TransferBank;
 use App\Support\TypographyHelper;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -16,14 +20,18 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
 class PaginaResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = Pagina::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-duplicate';
@@ -38,6 +46,13 @@ class PaginaResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'nombre_publico';
 
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        return app(PageTrash::class)->available() ? $query->whereNull('papelera_en') : $query;
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -45,9 +60,11 @@ class PaginaResource extends Resource
                 ->extraAttributes(['class' => 'ct-page-editor-grid'])
                 ->schema([
                     Forms\Components\Group::make([
+                        Forms\Components\View::make('filament.components.business-research')
+                            ->visible(fn (string $operation): bool => $operation === 'create'),
                         Forms\Components\View::make('filament.components.editor-navigation'),
                         Forms\Components\Section::make('Página pública')
-                            ->extraAttributes(['x-show' => "!desktopEditor || editorTab === 'datos' || editorTab === 'todo'"])
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'", 'class' => 'ct-sec-half'])
                             ->schema([
                                 Forms\Components\TextInput::make('nombre_publico')
                                     ->label('Nombre del local')
@@ -72,9 +89,11 @@ class PaginaResource extends Resource
                                     ->helperText('Máximo 150 palabras. Se mostrará con texto justificado.')
                                     ->rules([new PageDescription])
                                     ->columnSpanFull(),
-                                Forms\Components\TextInput::make('direccion_publica')
-                                    ->label('Dirección')
-                                    ->maxLength(255),
+                            ])->columns(['default' => 1, 'md' => 2]),
+
+                        Forms\Components\Section::make('Contacto')
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'", 'class' => 'ct-sec-half'])
+                            ->schema([
                                 Forms\Components\TextInput::make('telefono_publico')
                                     ->label('Teléfono')
                                     ->tel()
@@ -83,9 +102,24 @@ class PaginaResource extends Resource
                                     ->label('Correo')
                                     ->email()
                                     ->maxLength(255),
+                                Forms\Components\Textarea::make('direccion_publica')
+                                    ->label('Dirección')
+                                    ->rows(2)
+                                    ->maxLength(255)
+                                    ->helperText('Puedes usar saltos de línea; se conservarán en la página publicada.')
+                                    ->columnSpanFull(),
+                            ])->columns(['default' => 1, 'md' => 2]),
+
+                        Forms\Components\Section::make('Más detalles')
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'"])
+                            ->description('Frase, horario y reseñas de Google. Opcional.')
+                            ->collapsible()
+                            ->collapsed()
+                            ->schema([
                                 Forms\Components\TextInput::make('contenido_extra.tagline')
                                     ->label('Frase bajo el nombre')
                                     ->maxLength(255)
+                                    ->live(debounce: 500)
                                     ->helperText('Aparece debajo del título en la página pública.'),
                                 Forms\Components\Textarea::make('contenido_extra.schedule')
                                     ->label('Horario')
@@ -94,29 +128,83 @@ class PaginaResource extends Resource
                                     ->helperText('Se muestra debajo de ubicación y contacto.'),
                                 Forms\Components\TextInput::make('contenido_extra.place_id')
                                     ->label('Place ID de Google')
+                                    ->helperText('Se usa para el enlace de reseña.')
+                                    ->regex('/^[A-Za-z0-9_-]+$/')
                                     ->maxLength(255)
-                                    ->live(debounce: 500)
-                                    ->helperText('Al ingresarlo, la vista previa genera el enlace para dejar una reseña en Google.'),
-                                Forms\Components\Select::make('contenido_extra.transfer_logo')
-                                    ->label('Logo en botones de transferencia')
-                                    ->options([
-                                        'none' => 'Sin logo',
-                                        'bancoestado' => 'BancoEstado',
-                                        'mercado-libre' => 'Mercado Libre',
-                                    ])
-                                    ->default('none')
-                                    ->helperText('Se utiliza en todos los enlaces configurados para copiar datos de transferencia.'),
+                                    ->afterStateHydrated(function (Forms\Set $set, ?Pagina $record): void {
+                                        $review = $record?->enlaces?->firstWhere('tipo', 'review');
+                                        $set('contenido_extra.place_id', LinkTypeHelper::reviewPlaceIdFromUrl($review?->url));
+                                    })
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set): void {
+                                        $links = $get('enlaces') ?? [];
+                                        foreach ($links as &$link) {
+                                            if (($link['tipo'] ?? null) === 'review') {
+                                                $link['place_id'] = $state;
+                                                $link['url'] = LinkTypeHelper::reviewUrlFromPlaceId($state);
+                                            }
+                                        }
+                                        $set('enlaces', $links);
+                                    }),
+                            ])->columns(['default' => 1, 'md' => 2]),
+
+                        Forms\Components\Section::make('Logo')
+                            ->extraAttributes(['x-show' => "editorTab === 'logo'"])
+                            ->description('Carga el logo y escoge su presentación.')
+                            ->schema([
                                 // Async Alpine removes x-ignore after loading. Keep it in the server HTML
                                 // (also on color pickers) so Livewire cannot initialize unloaded clones.
                                 Forms\Components\FileUpload::make('logo_path')
+                                    ->extraAttributes(['class' => 'ct-logo-upload'])
                                     ->extraAlpineAttributes(['x-ignore' => ''])
                                     ->label('Logo o imagen principal')
                                     ->image()
-                                    ->disk(fn (?Pagina $record): string => $record?->logo_disk ?? config('clicktap.media_disk', 'public'))
-                                    ->visibility(fn (?Pagina $record): string => ($record?->logo_disk ?? config('clicktap.media_disk', 'public')) === 'public' ? 'public' : 'private')
+                                    ->fetchFileInformation(false)
+                                    ->afterStateHydrated(static function (Forms\Components\BaseFileUpload $component, ?Pagina $record): void {
+                                        if ($record instanceof Pagina && app(LogoCache::class)->isKnownMissing($record)) {
+                                            $component->state([]);
+                                        }
+                                    })
+                                    ->getUploadedFileUsing(static function (Forms\Components\BaseFileUpload $component, string $file, string|array|null $storedFileNames): ?array {
+                                        $record = $component->getRecord();
+                                        if ($record instanceof Pagina && $record->logo_path === $file && app(LogoCache::class)->isKnownMissing($record)) {
+                                            return null;
+                                        }
+                                        $cachedUrl = $record instanceof Pagina && $record->logo_disk === 'supabase' && $record->logo_path === $file
+                                            ? app(LogoCache::class)->url($record)
+                                            : null;
+                                        if ($cachedUrl !== null) {
+                                            $url = $cachedUrl;
+                                        } else {
+                                            // El logo guardado puede seguir en un disco anterior al configurado para subidas nuevas.
+                                            $diskName = $record instanceof Pagina && $record->logo_path === $file && filled($record->logo_disk)
+                                                ? $record->logo_disk
+                                                : (string) config('clicktap.media_disk', 'public');
+                                            try {
+                                                $url = $diskName === 'public'
+                                                    ? Storage::disk($diskName)->url($file)
+                                                    : Storage::disk($diskName)->temporaryUrl($file, now()->addMinutes(5));
+                                            } catch (Throwable) {
+                                                return null;
+                                            }
+                                        }
+
+                                        return $url === null ? null : [
+                                            'name' => is_string($storedFileNames) ? $storedFileNames : basename($file),
+                                            'size' => 0,
+                                            'type' => null,
+                                            'url' => $url,
+                                        ];
+                                    })
+                                    ->disk(fn (): string => (string) config('clicktap.media_disk', 'public'))
+                                    ->visibility(fn (): string => config('clicktap.media_disk', 'public') === 'public' ? 'public' : 'private')
                                     ->directory('logos')
                                     ->live()
-                                    ->helperText('Se conserva la imagen completa por defecto. Define la forma y el tamaño debajo.')
+                                    ->helperText(fn (?Pagina $record): string => $record && app(LogoCache::class)->isKnownMissing($record)
+                                        ? 'El archivo de este logo no está en Supabase. Súbelo de nuevo para recuperarlo.'
+                                        : ($record && app(LogoCache::class)->isRecovered($record)
+                                            ? 'Se muestra una copia de la publicación. El original falta en Supabase; súbelo de nuevo si necesitas reemplazarlo.'
+                                            : 'Se conserva la imagen completa por defecto. Define la forma y el tamaño debajo.'))
                                     ->afterStateUpdated(function (Forms\Get $get, Forms\Set $set, mixed $state): void {
                                         if ($get('paleta_personalizada')) {
                                             return;
@@ -138,35 +226,28 @@ class PaginaResource extends Resource
                                     ->default(false)
                                     ->columnSpanFull(),
 
-                                Forms\Components\Toggle::make('activo')
-                                    ->label('Lista para publicar')
-                                    ->default(false),
-                            ])->columns(2),
-
-                        Forms\Components\Section::make('Logo')
-                            ->extraAttributes(['x-show' => "!desktopEditor || editorTab === 'datos' || editorTab === 'todo'"])
-                            ->description('Ajusta el formato de presentación sin deformar ni cortar tu imagen.')
-                            ->schema([
-                                Forms\Components\Select::make('logo_layout')
+                                Forms\Components\Radio::make('logo_layout')
                                     ->label('Forma')
                                     ->options([
-                                        'original' => 'Original, imagen completa',
-                                        'rounded' => 'Cuadrado con esquinas suaves',
-                                        'round' => 'Circular con recorte',
+                                        'original' => 'Original',
+                                        'rounded' => 'Esquinas suaves',
+                                        'round' => 'Circular',
                                     ])
                                     ->default('original')
                                     ->required()
+                                    ->extraAttributes(['class' => 'ct-visual-options'])
                                     ->live(),
-                                Forms\Components\Select::make('logo_width')
+                                Forms\Components\Radio::make('logo_width')
                                     ->label('Tamaño')
-                                    ->options([96 => 'Pequeño · 96 px', 128 => 'Mediano · 128 px', 160 => 'Estándar · 160 px', 176 => 'Grande · 176 px', 240 => 'Extra grande · 240 px'])
+                                    ->options([96 => 'Pequeño', 160 => 'Mediano', 240 => 'Grande'])
                                     ->default(160)
                                     ->required()
+                                    ->extraAttributes(['class' => 'ct-visual-options'])
                                     ->live(),
-                            ])->columns(2),
+                            ])->columns(['default' => 1, 'lg' => 2]),
 
                         Forms\Components\Section::make('Apariencia')
-                            ->extraAttributes(['x-show' => "!desktopEditor || editorTab === 'apariencia' || editorTab === 'todo'"])
+                            ->extraAttributes(['x-show' => "editorTab === 'apariencia'"])
                             ->headerActions([
                                 Forms\Components\Actions\Action::make('restaurarColoresRecomendados')
                                     ->label('Restaurar colores recomendados')
@@ -208,7 +289,10 @@ class PaginaResource extends Resource
                             ->schema([
                                 Forms\Components\Select::make('tema')
                                     ->label('Tema visual')
-                                    ->options(['comercio' => 'Comercio'])
+                                    ->options([
+                                        'comercio' => 'Comercio',
+                                        'default' => 'Boceto predeterminado',
+                                    ])
                                     ->default('comercio')
                                     ->required()
                                     ->live(),
@@ -260,7 +344,7 @@ class PaginaResource extends Resource
                             ])->columns(['default' => 1, 'sm' => 2, 'lg' => 3]),
 
                         Forms\Components\Section::make('Enlaces')
-                            ->extraAttributes(['x-show' => "!desktopEditor || editorTab === 'enlaces' || editorTab === 'todo'"])
+                            ->extraAttributes(['x-show' => "editorTab === 'enlaces'"])
                             ->key('data.pagina-enlaces-section')
                             ->headerActions([
                                 Forms\Components\Actions\Action::make('ordenarEnlaces')
@@ -313,33 +397,54 @@ class PaginaResource extends Resource
                                     ->action(fn (array $data, Component $livewire) => $livewire->deleteSelectedLinks($data['enlaces'])),
                             ])
                             ->schema([
+                                Forms\Components\View::make('filament.components.link-type-picker'),
                                 Forms\Components\Repeater::make('enlaces')
                                     ->label('')
                                     ->relationship()
-                                    ->defaultItems(0)
+                                    ->default([
+                                        ['tipo' => 'review', 'etiqueta' => 'Déjanos una reseña', 'activo' => true, 'copiar_texto' => false],
+                                        ['tipo' => 'transferencia', 'etiqueta' => 'Copiar datos de transferencia', 'banco_transferencia' => 'bancoestado', 'activo' => true, 'copiar_texto' => true],
+                                    ])
                                     ->schema([
                                         Forms\Components\Select::make('tipo')
                                             ->label('Tipo de enlace')
                                             ->options(LinkTypeHelper::options())
-                                            ->prefixIcon(fn (Forms\Get $get): string => LinkTypeHelper::heroicon($get('tipo')))
+                                            ->prefix(fn (Forms\Get $get): HtmlString => new HtmlString(LinkTypeHelper::iconSvg($get('tipo'), 'h-5 w-5')))
                                             ->required()
                                             ->live()
                                             ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set): void {
+                                                if ($state === 'review') {
+                                                    $set('place_id', LinkTypeHelper::reviewPlaceIdFromUrl($get('url')));
+                                                    $set('url', LinkTypeHelper::reviewUrlFromPlaceId($get('place_id')));
+                                                    $set('copiar_texto', false);
+                                                }
+
+                                                if ($state === 'menu') {
+                                                    $set('copiar_texto', false);
+                                                    $set('url', null);
+                                                    if (blank($get('etiqueta'))) {
+                                                        $set('etiqueta', 'Ver menú');
+                                                    }
+                                                }
+
                                                 if ($state === 'transferencia') {
                                                     $set('copiar_texto', true);
+                                                    $set('url', null);
                                                     if (blank($get('etiqueta'))) {
                                                         $set('etiqueta', 'Copiar datos de transferencia');
                                                     }
                                                 }
                                             })
                                             ->columnSpan(['default' => 1, 'md' => 1]),
-                                        Forms\Components\TextInput::make('nombre')
-                                            ->label('Nombre del enlace')
-                                            ->placeholder('Ej. WhatsApp Ventas, Instagram...')
-                                            ->helperText('Identificador para la lista interna.')
-                                            ->maxLength(255)
-                                            ->live(onBlur: true)
-                                            ->columnSpan(['default' => 1, 'md' => 1]),
+                                        Forms\Components\Hidden::make('nombre')
+                                            ->dehydrated(),
+                                        Forms\Components\Select::make('banco_transferencia')
+                                            ->label('Banco del botón')
+                                            ->options(TransferBank::options())
+                                            ->default('bancoestado')
+                                            ->helperText('El distintivo se mostrará dentro de este botón de transferencia.')
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') === 'transferencia')
+                                            ->dehydratedWhenHidden(),
                                         Forms\Components\TextInput::make('etiqueta')
                                             ->label(fn (Forms\Get $get): string => match ($get('tipo')) {
                                                 'instagram' => 'Texto para Instagram',
@@ -356,23 +461,37 @@ class PaginaResource extends Resource
                                                 'whatsapp' => 'Ej. Escríbenos por WhatsApp',
                                                 'review' => 'Ej. Déjanos una reseña',
                                                 'location' => 'Ej. Cómo llegar',
+                                                'menu' => 'Ej. Ver nuestro menú',
                                                 'transferencia' => 'Ej. Copiar datos de transferencia',
                                                 default => 'Ej. Visita nuestra página',
                                             })
                                             ->helperText(fn (Forms\Get $get): string => match ($get('tipo')) {
-                                                'review' => 'Si configuraste el Place ID de Google, el destino se genera automáticamente.',
+                                                'review' => 'El destino se genera con el Place ID de este enlace.',
                                                 'transferencia' => 'Este texto aparecerá en el botón que copia los datos.',
                                                 default => 'Texto visible en el botón público. Si lo dejas vacío, se usa el nombre del tipo.',
                                             })
                                             ->maxLength(255)
                                             ->live(onBlur: true)
                                             ->columnSpan(['default' => 1, 'md' => 1]),
+                                        Forms\Components\TextInput::make('place_id')
+                                            ->label('Place ID de Google')
+                                            ->placeholder('Ej. ChIJ...')
+                                            ->helperText('Ingresa solo el Place ID del negocio; el enlace de reseña se genera automáticamente.')
+                                            ->maxLength(255)
+                                            ->regex('/^[A-Za-z0-9_-]+$/')
+                                            ->dehydrated(false)
+                                            ->hidden()
+                                            ->live(debounce: 500)
+                                            ->afterStateHydrated(function (Forms\Get $get, Forms\Set $set): void {
+                                                $set('place_id', LinkTypeHelper::reviewPlaceIdFromUrl($get('url')));
+                                            })
+                                            ->afterStateUpdated(fn (?string $state, Forms\Set $set) => $set('url', LinkTypeHelper::reviewUrlFromPlaceId($state)))
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') === 'review'),
                                         Forms\Components\TextInput::make('url')
                                             ->label(fn (Forms\Get $get): string => match ($get('tipo')) {
                                                 'instagram' => 'Perfil de Instagram (URL)',
                                                 'facebook' => 'Página de Facebook (URL)',
                                                 'whatsapp' => 'Enlace de WhatsApp (URL)',
-                                                'review' => 'Enlace de reseñas (URL)',
                                                 'location' => 'Ubicación (URL de Maps)',
                                                 default => 'Destino (URL)',
                                             })
@@ -380,7 +499,6 @@ class PaginaResource extends Resource
                                                 'instagram' => 'https://instagram.com/tu-negocio',
                                                 'facebook' => 'https://facebook.com/tu-negocio',
                                                 'whatsapp' => 'https://wa.me/56912345678',
-                                                'review' => 'https://g.page/r/.../review',
                                                 'location' => 'https://maps.google.com/?q=...',
                                                 default => 'https://...',
                                             })
@@ -388,16 +506,50 @@ class PaginaResource extends Resource
                                             ->maxLength(2048)
                                             ->helperText(fn (Forms\Get $get): string => match ($get('tipo')) {
                                                 'whatsapp' => 'Incluye el código de país en el número de wa.me.',
-                                                'review' => 'Se reemplaza por el enlace automático cuando la página tiene un Place ID de Google.',
                                                 'location' => 'Pega un enlace compartido de Google Maps.',
                                                 default => (bool) $get('copiar_texto') ? 'Opcional si este botón solo copia texto.' : 'Pega el enlace completo, incluyendo https://.',
                                             })
-                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') !== 'transferencia')
+                                            ->dehydrateStateUsing(fn (?string $state, Forms\Get $get): ?string => match ($get('tipo')) {
+                                                'review' => LinkTypeHelper::reviewUrlFromPlaceId($get('place_id')),
+                                                'transferencia', 'menu' => null,
+                                                default => $state,
+                                            })
+                                            ->dehydratedWhenHidden()
+                                            ->visible(fn (Forms\Get $get): bool => ! in_array($get('tipo'), ['review', 'transferencia', 'menu'], true))
                                             ->columnSpan(['default' => 1, 'md' => 1]),
+                                        Forms\Components\FileUpload::make('archivo_path')
+                                            ->label('Foto o PDF del menú')
+                                            ->helperText('JPG, PNG o PDF (hasta 10 MB). Las fotos se reducen automáticamente de peso. Al pulsar el botón, el menú se abre en una pestaña nueva.')
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'application/pdf'])
+                                            ->maxSize(MenuFile::MAX_UPLOAD_KB)
+                                            ->fetchFileInformation(false)
+                                            ->disk(fn (): string => MenuFile::disk())
+                                            ->directory(MenuFile::DIRECTORY)
+                                            ->saveUploadedFileUsing(static function (Forms\Components\BaseFileUpload $component, TemporaryUploadedFile $file): ?string {
+                                                try {
+                                                    return MenuFile::store($file, $component->getDiskName());
+                                                } catch (\RuntimeException $exception) {
+                                                    Notification::make()->danger()->title('No se pudo subir el menú')->body($exception->getMessage())->send();
+
+                                                    return null;
+                                                }
+                                            })
+                                            ->dehydrateStateUsing(fn (mixed $state): ?string => is_array($state) ? (array_values($state)[0] ?? null) : ($state ?: null))
+                                            ->dehydratedWhenHidden()
+                                            ->required(fn (Forms\Get $get): bool => $get('tipo') === 'menu' && (bool) $get('activo'))
+                                            ->live()
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') === 'menu')
+                                            ->columnSpanFull(),
                                         Forms\Components\Toggle::make('copiar_texto')
                                             ->label('Copiar texto al pulsar')
                                             ->live()
-                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') !== 'transferencia'),
+                                            ->dehydrateStateUsing(fn (mixed $state, Forms\Get $get): bool => match ($get('tipo')) {
+                                                'transferencia' => true,
+                                                'review' => false,
+                                                default => (bool) $state,
+                                            })
+                                            ->dehydratedWhenHidden()
+                                            ->visible(fn (Forms\Get $get): bool => ! in_array($get('tipo'), ['review', 'transferencia', 'menu'], true)),
                                         Forms\Components\Toggle::make('activo')
                                             ->label('Activo')
                                             ->default(true),
@@ -412,8 +564,7 @@ class PaginaResource extends Resource
                                             ->maxLength(5000)
                                             ->rows(3)
                                             ->live(debounce: 500)
-                                            ->required(fn (Forms\Get $get): bool => $get('tipo') === 'transferencia' && (bool) $get('activo'))
-                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') === 'transferencia' || (bool) $get('copiar_texto'))
+                                            ->visible(fn (Forms\Get $get): bool => $get('tipo') === 'transferencia' || ($get('tipo') !== 'review' && (bool) $get('copiar_texto')))
                                             ->columnSpanFull(),
                                     ])
                                     ->columns(['default' => 1, 'md' => 2, 'xl' => 2])
@@ -423,7 +574,7 @@ class PaginaResource extends Resource
                                         'class' => $livewire->isOrderingLinks ? 'ct-link-ordering' : '',
                                     ])
                                     ->deletable(false)
-                                    ->collapsed()
+                                    ->collapsed(fn (Component $livewire, $item): bool => $item?->getStatePath() !== 'data.enlaces.'.$livewire->expandedLinkKey)
                                     ->collapsible(fn (Component $livewire): bool => ! $livewire->isOrderingLinks)
                                     ->collapseAllAction(fn (Forms\Components\Actions\Action $action): Forms\Components\Actions\Action => $action->hidden())
                                     ->expandAllAction(fn (Forms\Components\Actions\Action $action): Forms\Components\Actions\Action => $action->hidden())
@@ -448,14 +599,14 @@ class PaginaResource extends Resource
                                             ->livewireClickHandlerEnabled(false),
                                     ])
                                     ->itemLabel(fn (array $state): HtmlString => LinkTypeHelper::itemLabel($state))
-                                    ->addActionLabel('Agregar enlace')
+                                    ->addable(false)
                                     ->columnSpanFull(),
                             ]),
                     ])
                         ->extraAttributes([
                             'class' => 'ct-editor-fields',
                             'x-on:resize.window.debounce.150ms' => "desktopEditor = window.matchMedia('(min-width: 1024px)').matches",
-                            'x-on:form-validation-error.window' => "editorTab = 'todo'",
+                            'x-on:form-validation-error.window' => "editorTab = document.querySelector('[aria-invalid=true]')?.closest('[x-show]')?.getAttribute('x-show')?.match(/editorTab === '([^']+)'/)?.[1] || 'datos'",
                             'x-data' => <<<'JS'
                                 {
                                     selectedLink: null,
@@ -470,12 +621,10 @@ class PaginaResource extends Resource
                                 }
                                 JS,
                         ])
-                        ->live(onBlur: true)
                         ->columnSpan(['default' => 12, 'xl' => 7]),
 
                     Forms\Components\Group::make([
                         Forms\Components\Section::make('Vista previa')
-                            ->description('Se actualiza al cambiar el contenido y la apariencia.')
                             ->key('data.vista-previa-section')
                             ->headerActions([
                                 Forms\Components\Actions\Action::make('cargarPersonalizacion')
@@ -486,9 +635,9 @@ class PaginaResource extends Resource
                             ])
                             ->schema([
                                 Forms\Components\View::make('filament.components.pagina-live-preview'),
-                            ])
-                            ->collapsible(),
+                            ]),
                     ])->extraAttributes(['class' => 'ct-editor-preview'])->columnSpan(['default' => 12, 'xl' => 5]),
+                    Forms\Components\View::make('filament.components.editor-form-actions'),
                 ]),
         ]);
     }
@@ -498,8 +647,8 @@ class PaginaResource extends Resource
         return $table
             ->searchPlaceholder('Buscar páginas, locales o rutas…')
             ->defaultSort('updated_at', 'desc')
-            ->paginationPageOptions([10, 25, 50])
-            ->defaultPaginationPageOption(50)
+            ->paginationPageOptions([12, 24, 48])
+            ->defaultPaginationPageOption(12)
             ->contentGrid(['default' => 1, 'md' => 2, 'xl' => 3])
             ->columns([
                 Tables\Columns\Layout\Grid::make(['default' => 1])
@@ -545,52 +694,50 @@ class PaginaResource extends Resource
             ])
             ->actionsAlignment('between')
             ->actions([
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\Action::make('preview')
-                        ->label('Vista previa')
-                        ->icon('heroicon-o-eye')
-                        ->url(fn (Pagina $record): string => route('paginas.preview', $record))
-                        ->openUrlInNewTab(),
-                    Tables\Actions\Action::make('mobile_preview')
-                        ->label('Vista móvil')
-                        ->icon('heroicon-o-device-phone-mobile')
-                        ->url(fn (Pagina $record): string => route('paginas.preview', ['pagina' => $record, 'device' => 'mobile']))
-                        ->openUrlInNewTab(),
-                    Tables\Actions\Action::make('publish')
-                        ->label('Publicar')
-                        ->icon('heroicon-o-cloud-arrow-up')
-                        ->color('success')
-                        ->requiresConfirmation()
-                        ->modalHeading('Publicar página')
-                        ->modalDescription('Se enviará el contenido activo de todas las páginas al repositorio conectado.')
-                        ->visible(fn (Pagina $record): bool => $record->activo)
-                        ->action(function (Pagina $record): void {
-                            try {
-                                app(PublicationQueue::class)->request($record);
+                Tables\Actions\EditAction::make()->label('Editar')->button(),
+                Tables\Actions\Action::make('preview')
+                    ->label('Vista previa')
+                    ->icon('heroicon-o-eye')
+                    ->url(fn (Pagina $record): string => route('paginas.preview', $record))
+                    ->openUrlInNewTab(),
+                Tables\Actions\Action::make('mobile_preview')
+                    ->label('Vista móvil')
+                    ->icon('heroicon-o-device-phone-mobile')
+                    ->url(fn (Pagina $record): string => route('paginas.preview', ['pagina' => $record, 'device' => 'mobile']))
+                    ->openUrlInNewTab(),
+                Tables\Actions\Action::make('publish')
+                    ->label('Reintentar publicación')
+                    ->icon('heroicon-o-cloud-arrow-up')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reintentar publicación')
+                    ->modalDescription('Se enviará únicamente esta página. Las demás se conservarán como están en producción.')
+                    ->visible(fn (Pagina $record): bool => $record->estado_comercial !== 'rechazada' && $record->publicacion_estado === 'fallida' && $record->activo)
+                    ->action(function (Pagina $record): void {
+                        try {
+                            app(PublicationQueue::class)->request($record);
 
-                                Notification::make()
-                                    ->title('Publicación en cola')
-                                    ->body('Puedes seguir trabajando. Consulta el avance en Publicaciones.')
-                                    ->success()
-                                    ->send();
-                            } catch (Throwable $exception) {
-                                report($exception);
+                            Notification::make()
+                                ->title('Publicación en cola')
+                                ->body('Puedes seguir trabajando. Consulta el avance en Publicaciones.')
+                                ->success()
+                                ->send();
+                        } catch (Throwable $exception) {
+                            report($exception);
 
-                                Notification::make()
-                                    ->title('No se pudo publicar')
-                                    ->body($exception->getMessage())
-                                    ->danger()
-                                    ->send();
-                            }
-                        }),
-                    Tables\Actions\EditAction::make(),
-                ])->label('Acciones')->icon('heroicon-m-ellipsis-vertical')->button(),
+                            Notification::make()
+                                ->title('No se pudo publicar')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Tables\Actions\Action::make('public_page')
                     ->label('Ver página')
                     ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->url(fn (Pagina $record): string => 'https://clicktap.app/'.rawurlencode($record->slug))
+                    ->url(fn (Pagina $record): string => rtrim((string) config('services.cloudflare.public_url', 'https://clicktap.app'), '/').'/'.rawurlencode($record->slug))
                     ->openUrlInNewTab()
-                    ->visible(fn (Pagina $record): bool => in_array($record->publicacion_estado, ['enviada', 'legado'], true)),
+                    ->visible(fn (Pagina $record): bool => $record->activo && in_array($record->publicacion_estado, ['enviada', 'legado', 'publicada'], true)),
             ]);
     }
 

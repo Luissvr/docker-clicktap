@@ -6,7 +6,7 @@ services:
     container_name: clicktap_app
     restart: unless-stopped
     working_dir: /var/www/html
-    command: sh -c "mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs && chown -R www-data:www-data storage/framework storage/logs && if [ ! -f vendor/autoload.php ]; then composer install --no-interaction --prefer-dist; fi && php-fpm"
+    command: sh -c "mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/testing storage/framework/views storage/logs storage/app/private/logo-cache && chown -R www-data:www-data storage/framework storage/logs storage/app/private/logo-cache && if [ ! -f vendor/autoload.php ]; then composer install --no-interaction --prefer-dist; fi && php-fpm"
     volumes:
       - ./src:/var/www/html
       - vendor_data:/var/www/html/vendor
@@ -30,7 +30,23 @@ services:
     <<: *php-service
     container_name: clicktap_publication_worker
     user: www-data
-    command: sh -c "until [ -f vendor/autoload.php ]; do sleep 2; done; php artisan clicktap:publication-worker"
+    command: sh -c "until [ -f vendor/autoload.php ]; do sleep 2; done; while true; do php artisan clicktap:publication-worker --once; sleep 2; done"
+    depends_on:
+      - app
+
+  research-worker:
+    <<: *php-service
+    container_name: clicktap_research_worker
+    user: www-data
+    command: sh -c "until [ -f vendor/autoload.php ]; do sleep 2; done; while true; do php artisan clicktap:research-worker --once; sleep 2; done"
+    depends_on:
+      - app
+
+  scheduler:
+    <<: *php-service
+    container_name: clicktap_scheduler
+    user: www-data
+    command: sh -c "until [ -f vendor/autoload.php ]; do sleep 2; done; php artisan schedule:work"
     depends_on:
       - app
 
