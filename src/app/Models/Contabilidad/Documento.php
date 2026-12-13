@@ -78,6 +78,11 @@ class Documento extends Model
         return $this->belongsTo(self::class, 'documento_ref_id');
     }
 
+    public function notas(): HasMany
+    {
+        return $this->hasMany(self::class, 'documento_ref_id');
+    }
+
     public function pagos(): HasMany
     {
         return $this->hasMany(Pago::class, 'documento_id');

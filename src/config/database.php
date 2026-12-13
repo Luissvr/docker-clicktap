@@ -45,6 +45,8 @@ return [
             'prefix' => '',
             'search_path' => env('DB_SCHEMA', 'clicktap'),
             'sslmode' => env('DB_SSLMODE', 'require'),
+            // Reutiliza la conexión entre peticiones: abrirla contra Supabase cuesta ~0,8 s.
+            'options' => [PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', false)],
         ],
 
         'local' => [

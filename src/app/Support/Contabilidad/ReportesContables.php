@@ -4,7 +4,6 @@ namespace App\Support\Contabilidad;
 
 use App\Models\Contabilidad\Asiento;
 use App\Models\Contabilidad\Cuenta;
-use App\Models\Contabilidad\Declaracion;
 use App\Models\Contabilidad\Documento;
 use App\Models\Contabilidad\Pago;
 use Carbon\CarbonImmutable;
@@ -152,7 +151,7 @@ final class ReportesContables
         foreach ($this->calculadora->periodos() as $periodo) {
             $vencimiento = $this->calculadora->vencimiento($periodo);
 
-            if ($periodo >= $hoy->format('Y-m') || Declaracion::query()->where('periodo', $periodo)->exists()) {
+            if ($periodo >= $hoy->format('Y-m') || $this->calculadora->declaraciones()->has($periodo)) {
                 continue;
             }
 
@@ -181,7 +180,10 @@ final class ReportesContables
         }
 
         $diasPlazo = (int) config('clicktap.contabilidad.dias_para_vencer', 30);
+        // Las sumas van dentro de la misma consulta para no preguntar dos veces por cada documento impago.
         $impagos = Documento::query()->vigentes()->with('tercero')
+            ->withSum(['pagos as pagado' => fn ($query) => $query->vigentes()], 'monto')
+            ->withSum(['notas as acreditado' => fn ($query) => $query->vigentes()], 'total')
             ->whereIn('estado_pago', ['pendiente', 'parcial'])->where('tipo', '!=', 'nota_credito')
             ->orderBy('fecha_emision')->get()
             ->filter(fn (Documento $documento): bool => ($documento->fecha_vencimiento ?? CarbonImmutable::parse($documento->fecha_emision)->addDays($diasPlazo))->lt($hoy));
@@ -191,7 +193,7 @@ final class ReportesContables
                 'tipo' => 'vencido',
                 'titulo' => $documento->etiqueta().' '.($documento->direccion === 'emitido' ? 'por cobrar' : 'por pagar').' · '.$documento->nombreTercero(),
                 'detalle' => 'Emitido el '.$documento->fecha_emision->format('d-m-Y').' y sigue '.($documento->estado_pago === 'parcial' ? 'con pago parcial' : 'sin pago').'.',
-                'monto' => $this->libro->saldoPendiente($documento),
+                'monto' => max(0, $documento->total - (int) $documento->pagado - (int) $documento->acreditado),
                 'url' => $urlDocumentos,
                 'urgente' => false,
             ];

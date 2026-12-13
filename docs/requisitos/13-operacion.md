@@ -1,5 +1,5 @@
 # 13 — Operación y procesos en segundo plano
-Última revisión: 2026-12-11 · Estado: ✅
+Última revisión: 2026-12-12 · Estado: ✅
 
 ## Objetivo
 Dejar documentado cómo se levanta el sistema y qué procesos y comandos lo sostienen.
@@ -14,6 +14,7 @@ Dejar documentado cómo se levanta el sistema y qué procesos y comandos lo sost
 | OPE-05 | Ejecutar las pruebas aisladas sin parámetros extra: cuentas y contenido en SQLite en memoria (o solo `clicktap_test` del PostgreSQL local), Supabase, GitHub, Cloudflare y la investigación sin destino real, peticiones HTTP sin simular rechazadas y configuración en caché rechazada. | ✅ | TestIsolationTest |
 | OPE-08 | Revertir las migraciones sin errores en SQLite y PostgreSQL: los índices se eliminan antes que su columna. | ✅ | StockPurchasesTest (revierte las migraciones tras cada prueba) |
 | OPE-06 | No ofrecer frontend público en el servidor del panel: `/` redirige a `/admin` sin cargar sus recursos (DEP-04). | ✅ | AdminUiTest: root_redirects_to_the_panel_without_a_public_frontend |
+| OPE-09 | Reutilizar la conexión a Supabase entre peticiones cuando `DB_PERSISTENT=true` (apagado por defecto). | 🟡 | Manual (medición del 2026-12-12). |
 | OPE-07 | Ejecutar integración continua automática. | ❌ | Ver PEN-12. |
 
 ## Reglas de negocio

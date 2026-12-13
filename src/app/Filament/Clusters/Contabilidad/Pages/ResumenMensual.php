@@ -8,7 +8,6 @@ use App\Filament\Clusters\Contabilidad\Concerns\RequiereTablasContables;
 use App\Filament\Clusters\Contabilidad\Resources\DocumentoResource;
 use App\Filament\Clusters\Contabilidad\Resources\PagoResource;
 use App\Models\Contabilidad\Declaracion;
-use App\Support\Contabilidad\CacheContable;
 use App\Support\Contabilidad\CalculadoraIva;
 use App\Support\Contabilidad\ExportadorCsv;
 use App\Support\Contabilidad\LibroContable;
@@ -50,10 +49,10 @@ class ResumenMensual extends Page
     protected function periodoPorDefecto(array $periodos): string
     {
         $actual = now('America/Santiago')->format('Y-m');
-        $declarados = CacheContable::recordar('declarados', fn (): array => Declaracion::query()->pluck('periodo')->all());
+        $declarados = app(CalculadoraIva::class)->declaraciones();
 
         foreach ($periodos as $periodo) {
-            if ($periodo < $actual && ! in_array($periodo, $declarados, true)) {
+            if ($periodo < $actual && ! $declarados->has($periodo)) {
                 return $periodo;
             }
         }
@@ -116,7 +115,7 @@ class ResumenMensual extends Page
     {
         $calculadora = app(CalculadoraIva::class);
         $reportes = app(ReportesContables::class);
-        $declaraciones = CacheContable::recordar('declaraciones', fn () => Declaracion::query()->get()->keyBy('periodo'));
+        $declaraciones = $calculadora->declaraciones();
         $actual = now('America/Santiago')->format('Y-m');
         $hoy = now('America/Santiago')->startOfDay();
         $periodos = collect($calculadora->periodos())->map(function (string $periodo) use ($calculadora, $declaraciones, $actual, $hoy): array {

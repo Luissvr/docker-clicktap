@@ -9,6 +9,7 @@ use App\Models\Contabilidad\Documento;
 use App\Models\Contabilidad\Tercero;
 use App\Support\Contabilidad\CalculadoraIva;
 use App\Support\Contabilidad\LibroContable;
+use App\Support\Contabilidad\ReportesContables;
 use App\Support\Contabilidad\ValidadorRut;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -137,6 +138,20 @@ class LibroContableTest extends TestCase
         $this->assertTrue($pago->esAnticipo());
         $this->assertSame(['1.1.02' => ['debe' => 180000, 'haber' => 0], '2.1.03' => ['debe' => 0, 'haber' => 180000]], $this->lineasPorCodigo($pago->asiento_id));
         $this->assertArrayHasKey($pago->id, $this->libro()->anticiposDisponibles($bec->id));
+    }
+
+    public function test_an_overdue_invoice_is_pending_for_its_unpaid_balance_only(): void
+    {
+        $bec = $this->bec();
+        $documento = $this->libro()->registrarDocumento([
+            'direccion' => 'emitido', 'tipo' => 'factura', 'folio' => '9', 'fecha_emision' => '2026-01-05',
+            'tercero_id' => $bec->id, 'cuenta_resultado_id' => $this->cuentaId('4.1.02'), 'neto' => 100000,
+        ]);
+        $this->libro()->registrarPago(['direccion' => 'cobro', 'tercero_id' => $bec->id, 'documento_id' => $documento->id, 'fecha' => '2026-01-10', 'monto' => 19000]);
+
+        $vencidos = collect(app(ReportesContables::class)->pendientes())->where('tipo', 'vencido');
+
+        $this->assertSame([100000], $vencidos->pluck('monto')->all());
     }
 
     public function test_invoicing_against_an_advance_moves_it_to_sales_and_output_vat(): void

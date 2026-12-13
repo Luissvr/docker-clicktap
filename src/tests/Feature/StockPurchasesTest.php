@@ -62,6 +62,38 @@ class StockPurchasesTest extends TestCase
         $this->assertSame(3, $after->existencia);
     }
 
+    public function test_cached_finances_are_reused_and_invalidated_after_a_cash_movement(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $ledger = app(BusinessLedger::class);
+        $ledger->initializeCatalog();
+        $ledger->finances();
+        DB::enableQueryLog();
+        $this->assertSame(0, (int) $ledger->finances()['cash']);
+        $this->assertCount(0, DB::getQueryLog());
+        DB::disableQueryLog();
+        $ledger->recordCash('aporte', 'capital', 5000, '2026-10-23', 'Aporte', 'cache-cash');
+        $this->assertSame(5000, (int) $ledger->finances()['cash']);
+    }
+
+    public function test_finance_totals_match_the_records_they_summarize(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $ledger = app(BusinessLedger::class);
+        $ledger->initializeCatalog();
+        $product = $ledger->snapshot('inventario')['products']->firstWhere('sku', 'TAR-GOOGLE');
+        $ledger->receive($product->id, 10, 20000, 5000, null, null, '2026-10-23', 'totals-paid');
+        $ledger->receive($product->id, 2, null, 0, null, null, '2026-10-23', 'totals-unknown');
+
+        $finances = $ledger->finances();
+
+        $this->assertSame(-5000, $finances['cash']);
+        $this->assertSame(15000, $finances['payables']);
+        $this->assertSame(20000, $finances['inventoryValue']);
+        $this->assertSame(1, $finances['unknownLots']);
+        $this->assertSame(0, $finances['receivables']);
+    }
+
     public function test_search_reaches_old_purchases_orders_and_movements_before_pagination(): void
     {
         $this->actingAs(User::factory()->create());

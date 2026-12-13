@@ -50,7 +50,7 @@ class Contabilidad extends Page
 
     public function mount(): void
     {
-        $products = app(BusinessLedger::class)->connection()->table('inventario_productos')->get()->keyBy('sku');
+        $products = app(BusinessLedger::class)->finances()['allProducts']->keyBy('sku');
         $this->simPrecioTarjeta = $products->get('TAR-GOOGLE')?->precio_clp ?? 10000;
         $this->simPrecioChip = $products->get('NFC-CHIP')?->precio_clp ?? 2500;
         $this->simPrecioAcrilico = $products->get('ACR-PERSONALIZADO')?->precio_clp ?? 15000;

@@ -141,8 +141,18 @@ final class CalculadoraIva
             'total_a_pagar' => $ivaDeterminado + $retencion + ($ppm ?? 0),
             'sin_movimiento' => $documentos->isEmpty(),
             'vencimiento' => $this->vencimiento($periodo),
-            'declaracion' => Declaracion::query()->where('periodo', $periodo)->first(),
+            'declaracion' => $this->declaraciones()->get($periodo),
         ];
+    }
+
+    /**
+     * Todas las declaraciones por período, en una sola lectura compartida por la pantalla y sus avisos.
+     *
+     * @return Collection<string, Declaracion>
+     */
+    public function declaraciones(): Collection
+    {
+        return CacheContable::recordar('declaraciones', fn () => Declaracion::query()->get()->keyBy('periodo'));
     }
 
     /**
