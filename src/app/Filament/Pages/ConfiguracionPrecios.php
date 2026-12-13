@@ -8,7 +8,7 @@ class ConfiguracionPrecios extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
 
-    protected static ?string $navigationLabel = 'Configuración de precios';
+    protected static ?string $navigationLabel = 'Precios';
 
     protected static ?string $navigationGroup = 'Administración';
 

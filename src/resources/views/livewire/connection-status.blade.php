@@ -8,45 +8,55 @@
 @endphp
 <div
     class="ct-status"
-    x-data="{ open: false }"
-    x-on:open-connection-panel.window="setTimeout(() => { open = true; $wire.showActivity($event.detail?.pageId ?? null) }, 0)"
+    x-bind:class="{ 'is-open': open }"
+    x-data="{
+        open: false,
+        view: 0,
+        show(index, smooth = true) {
+            this.view = index;
+            this.$nextTick(() => this.$refs.swipe?.scrollTo({ left: index * this.$refs.swipe.clientWidth, behavior: smooth ? 'smooth' : 'auto' }));
+        },
+    }"
+    x-on:open-connection-panel.window="setTimeout(() => { open = true; $wire.showActivity($event.detail?.pageId ?? null); show($event.detail?.pageId ? 2 : 0, false) }, 0)"
     x-on:keydown.escape.window="open = false"
     wire:poll.visible.10s="refreshStatus"
 >
     <button
         type="button"
-        class="ct-status-button"
-        x-on:click="open = ! open; if (open) $wire.showActivity(null)"
+        @class(['ct-status-button', 'is-busy' => $level === 'busy', 'is-error' => $level === 'error'])
+        x-on:click="open = ! open; if (open) { $wire.showActivity(null); show(0, false) }"
         x-bind:aria-expanded="open.toString()"
         aria-haspopup="dialog"
         aria-controls="ct-status-panel"
         title="Conexión: {{ $snapshot['label'] }}"
     >
         <span @class(['ct-status-dot', 'is-ok' => $level === 'ok', 'is-busy' => $level === 'busy', 'is-error' => $level === 'error']) aria-hidden="true"></span>
-        <span class="ct-status-button-label">Conexión</span>
-        <span class="sr-only">Estado: {{ $snapshot['label'] }}</span>
+        <span class="sr-only">Conexión:</span>
+        <span class="ct-status-button-label">{{ $snapshot['label'] }}</span>
+        <span class="ct-status-button-short" aria-hidden="true">{{ $level === 'error' ? 'Revisar' : $snapshot['label'] }}</span>
     </button>
 
+    <div class="ct-status-modal" x-cloak x-show="open" x-transition.opacity.duration.200ms style="display:none">
+    <div class="ct-status-backdrop" x-on:click="open = false" aria-hidden="true"></div>
     <div
         id="ct-status-panel"
-        x-cloak
-        x-show="open"
-        style="display:none"
-        x-on:click.outside="open = false"
         class="ct-status-panel"
         role="dialog"
+        aria-modal="true"
         aria-label="Conexión y despliegues"
+        x-trap.noscroll="open"
     >
-        <div class="ct-status-panel-head">
-            <div>
-                <h2>Conexión</h2>
-                <p role="status">{{ $snapshot['label'] }} · se actualiza solo.</p>
+        <div class="ct-status-bar">
+            <div class="ct-status-tabs" role="tablist" aria-label="Vistas de conexión">
+                @foreach (['Estado', 'Despliegues', 'Historial'] as $index => $tab)
+                    <button type="button" role="tab" x-on:click="show({{ $index }})" x-bind:aria-selected="(view === {{ $index }}).toString()" x-bind:class="{ 'is-active': view === {{ $index }} }">{{ $tab }}</button>
+                @endforeach
             </div>
             <button type="button" x-on:click="open = false" aria-label="Cerrar" class="ct-status-close">✕</button>
         </div>
 
-        <div class="ct-status-panel-body">
-            <section class="ct-status-section" aria-label="Estado de los servicios">
+        <div class="ct-swipe" x-ref="swipe" x-on:scroll.debounce.60ms="view = Math.round($el.scrollLeft / $el.clientWidth)">
+            <section class="ct-swipe-view" aria-label="Estado de los servicios">
                 <ul class="ct-status-list">
                     <li>
                         <span @class(['ct-status-dot', 'is-ok' => $queue['workerAvailable'], 'is-error' => ! $queue['workerAvailable']]) aria-hidden="true"></span>
@@ -98,14 +108,13 @@
                 </ul>
             </section>
 
-            <section class="ct-status-section" aria-labelledby="ct-status-activity-title">
-                <h3 id="ct-status-activity-title" class="ct-status-subtitle">{{ $activityPageId ? 'Historial de la página' : 'Actividad de despliegues' }}</h3>
-                @if ($activityLoaded)
-                    @livewire('publication-activity', ['pageId' => $activityPageId], key('publication-activity-'.($activityPageId ?? 'all')))
-                @else
-                    <p class="ct-status-muted">Cargando la actividad…</p>
-                @endif
-            </section>
+            @if ($activityLoaded)
+                @livewire('publication-activity', ['pageId' => $activityPageId], key('publication-activity-'.($activityPageId ?? 'all')))
+            @else
+                <p class="ct-swipe-view ct-status-muted">Cargando la actividad…</p>
+                <p class="ct-swipe-view ct-status-muted">Cargando el historial…</p>
+            @endif
         </div>
+    </div>
     </div>
 </div>

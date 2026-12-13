@@ -7,10 +7,10 @@
     $stepIcons = ['pendiente' => '○', 'en_curso' => '…', 'encontrado' => '✓', 'no_encontrado' => '–', 'omitido' => '–', 'error' => '!'];
     $stepNames = ['pendiente' => 'Pendiente', 'en_curso' => 'Buscando', 'encontrado' => 'Encontrado', 'no_encontrado' => 'No encontrado', 'omitido' => 'Omitido', 'error' => 'Con error'];
 @endphp
-<div class="ct-research" x-show="editorTab === 'datos'" wire:key="business-research" @if ($active) wire:poll.2s="refreshResearch" @elseif ($state === 'lista' && ! $livewire->researchSelectionReady) wire:poll.1s="refreshResearch" @endif>
+<div class="ct-research" x-show="@js($job === null) || editorTab === 'datos'" wire:key="business-research" @if ($active) wire:poll.2s="refreshResearch" @elseif ($state === 'lista' && ! $livewire->researchSelectionReady) wire:poll.1s="refreshResearch" @endif>
     <div class="ct-research-head">
         <h3>Buscar negocio en internet</h3>
-        <p>Escribe el nombre del negocio, elige el correcto entre los resultados de Google y se buscarán en segundo plano sus reseñas, mapa, web, Instagram, Facebook, TikTok y WhatsApp. Nada se publica solo: la página se guarda como borrador.</p>
+        <p>Completa los datos desde Google. Se guarda como borrador.</p>
     </div>
 
     @if ($livewire->researchError)

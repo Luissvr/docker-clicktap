@@ -67,10 +67,8 @@ class AdminPanelProvider extends PanelProvider
             ->defaultThemeMode(ThemeMode::Light)
             ->breadcrumbs(false)
             ->globalSearch(false)
-            ->sidebarWidth('186px')
-            ->collapsedSidebarWidth('72px')
-            ->sidebarCollapsibleOnDesktop()
-            ->collapsibleNavigationGroups(false)
+            // La navegación es la barra superior propia (top-nav); no hay menú lateral.
+            ->navigation(false)
             ->font('Inter', url: '/build/admin/fonts.css', provider: LocalFontProvider::class)
             ->theme(Theme::make('clicktap-admin')->html(fn (): string => self::themeUrl()))
             ->colors([
@@ -91,8 +89,12 @@ class AdminPanelProvider extends PanelProvider
                 ConfiguracionPrecios::class,
             ])
             ->renderHook(
-                PanelsRenderHook::TOPBAR_START,
-                fn () => view('filament.components.header-title')
+                PanelsRenderHook::PAGE_START,
+                fn () => view('filament.components.section-tabs')
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_BEFORE,
+                fn (): string => auth()->check() ? Blade::render('@include("filament.components.top-nav")') : ''
             )
             ->renderHook(
                 PanelsRenderHook::PAGE_START,
@@ -104,20 +106,8 @@ class AdminPanelProvider extends PanelProvider
                 scopes: ListPaginas::class
             )
             ->renderHook(
-                PanelsRenderHook::TOPBAR_END,
-                fn (): string => auth()->check()
-                    ? Blade::render('@persist("ct-connection-status")@livewire("connection-status")@endpersist')
-                    : ''
-            )
-            ->renderHook(
                 PanelsRenderHook::BODY_END,
-                fn () => view('filament.components.sidebar-motion')
-            )
-            ->renderHook(
-                PanelsRenderHook::SIDEBAR_FOOTER,
-                fn (): string => auth()->check()
-                    ? Blade::render('@include("filament.components.sidebar-user-profile")')
-                    : ''
+                fn () => view('filament.components.nav-motion')
             )
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->middleware([

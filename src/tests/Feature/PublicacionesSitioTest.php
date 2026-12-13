@@ -477,6 +477,24 @@ class PublicacionesSitioTest extends TestCase
         Livewire::test(PublicationActivity::class)->assertDontSee('https://example.com/not-supabase');
     }
 
+    public function test_activity_history_is_paginated_by_five(): void
+    {
+        $this->actingAs(User::factory()->create(['activo' => true]));
+        foreach (range(1, 7) as $number) {
+            app(PublicationHistory::class)->record(['id' => "op-{$number}", 'name' => "Operación número {$number}", 'state' => 'publicada']);
+        }
+
+        Livewire::test(PublicationActivity::class)
+            ->assertSee('Operación número 7')
+            ->assertDontSee('Operación número 2')
+            ->assertSee('1 de 2')
+            ->call('goToPage', 2)
+            ->assertSee('Operación número 2')
+            ->assertDontSee('Operación número 7')
+            ->call('goToPage', 99)
+            ->assertSee('2 de 2');
+    }
+
     public function test_selection_is_kept_in_the_browser_so_fast_clicks_do_not_trigger_server_renders(): void
     {
         $this->actingAs(User::factory()->create(['activo' => true]));

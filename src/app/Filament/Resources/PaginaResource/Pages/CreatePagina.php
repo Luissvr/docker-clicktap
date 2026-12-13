@@ -60,6 +60,15 @@ class CreatePagina extends CreateRecord
         $this->ventaId = $saleId;
     }
 
+    protected function getFormActions(): array
+    {
+        return [
+            $this->getCreateFormAction()->label('Crear página'),
+            $this->getCreateAnotherFormAction()->extraAttributes(['class' => 'ct-op-alt']),
+            $this->getCancelFormAction(),
+        ];
+    }
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         unset($data['contenido_extra']['place_id']);

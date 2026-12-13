@@ -9,11 +9,11 @@
                 {{ static::getTitle() }}
             </h2>
             <p class="mt-2 text-sm leading-relaxed text-ct-muted">
-                Este módulo está planificado en el sistema ClickTap y su interfaz completa se habilitará próximamente. Puedes navegar por las secciones activas desde el menú lateral.
+                Este módulo está planificado en el sistema ClickTap y su interfaz completa se habilitará próximamente. Puedes navegar por las secciones activas desde la barra superior.
             </p>
             <div class="mt-6 flex items-center gap-3">
                 <a href="{{ route('filament.admin.pages.dashboard') }}" class="inline-flex items-center justify-center rounded-lg bg-ct-blue px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-95 transition">
-                    Volver a Resumen
+                    Volver a Inicio
                 </a>
             </div>
         </div>

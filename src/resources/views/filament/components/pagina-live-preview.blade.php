@@ -2,10 +2,19 @@
     $compiledHtml = isset($getLivewire) ? $getLivewire()->compiledPagePreviewHtml : null;
 @endphp
 
-<div class="ct-live-preview-wrapper flex flex-col items-center w-full py-2 select-none" x-data="{ mobilePreviewOpen: false, desktopPreview: window.matchMedia('(min-width: 1024px)').matches }" x-on:resize.window.debounce.150ms="desktopPreview = window.matchMedia('(min-width: 1024px)').matches">
-    <button type="button" class="ct-mobile-preview-toggle" x-on:click="mobilePreviewOpen = !mobilePreviewOpen" x-bind:aria-expanded="String(mobilePreviewOpen)"><span>Ver vista previa</span><span aria-hidden="true" x-text="mobilePreviewOpen ? '−' : '+'"></span></button>
-    <div class="ct-live-preview-content w-full flex flex-col items-center" x-show="desktopPreview || mobilePreviewOpen">
-    <div class="w-full mb-4 text-center"
+<div class="ct-live-preview-wrapper flex flex-col items-center w-full py-2 select-none"
+    x-data="{
+        toggle() {
+            if (document.documentElement.classList.toggle('ct-preview-open')) this.$wire.loadPagePreview();
+        },
+        destroy() { document.documentElement.classList.remove('ct-preview-open'); }
+    }"
+    x-on:toggle-page-preview.window="toggle()"
+    x-on:keydown.escape.window="document.documentElement.classList.remove('ct-preview-open')">
+    <button type="button" class="ct-preview-close" x-on:click="toggle()">Volver a editar</button>
+    <div class="ct-live-preview-content w-full flex flex-col items-center">
+    <div class="ct-preview-open-final w-full mb-4 text-center"
+        x-on:open-final-preview.window="openFinalPreview()"
         x-data="{
             opening: false,
             error: '',
@@ -56,7 +65,7 @@
         </x-filament::button>
         <p x-cloak x-show="error" x-text="error" role="alert" class="mt-2 text-sm text-danger-600"></p>
     </div>
-    <div class="relative w-full max-w-[340px]">
+    <div class="ct-preview-phone relative w-full max-w-[340px]">
         <div class="ct-preview-screen relative w-full overflow-hidden bg-white dark:bg-gray-900 h-[590px]"
             wire:ignore
             x-data="{ html: $wire.entangle('compiledPagePreviewHtml'), position: 0,

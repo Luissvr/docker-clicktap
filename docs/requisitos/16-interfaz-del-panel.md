@@ -17,6 +17,9 @@ Administrador.
 | UI-05 | Manejar el selector con teclado (flechas, Inicio, Fin, Enter, Esc, salto por inicial) y abrirlo hacia arriba cuando no hay espacio abajo. | 🟡 | Manual pendiente. |
 | UI-06 | Dibujar el menú del selector por encima de todo (barras flotantes, modales, cajas con desborde), alineado al control. | 🟡 | Manual (revisado en escritorio y 375 px el 2026-12-12: sobre la barra de selección flotante). |
 | UI-07 | Permitir crear una opción nueva desde el selector escribiendo su nombre, cuando la vista lo ofrece. | ✅ | PublicacionesSitioTest: an_album_can_be_created_from_the_selector_and_pages_removed_from_the_detail |
+| UI-08 | Inicio muestra «Por hacer» (pedidos por entregar, saldo por cobrar, ventas sin terminar, compras por pagar y publicaciones fallidas), cada fila lleva a donde se resuelve; sin pendientes dice «Todo al día». | ✅ | DashboardTest |
+| UI-09 | Inicio muestra lo vendido y la ganancia del mes, la caja, los productos bajo el mínimo y las páginas por vender y vendidas. Con costos sin registrar, la ganancia dice «Faltan costos». | ✅ | DashboardTest |
+| UI-10 | Desde Inicio, «Registrar venta» crea un borrador y lo abre en Inventario. | ✅ | DashboardTest |
 
 ## Reglas de negocio
 - En móvil, el selector puede reducirse a su ícono (`compact`).

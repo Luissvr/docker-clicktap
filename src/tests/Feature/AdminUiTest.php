@@ -21,10 +21,10 @@ class AdminUiTest extends TestCase
 
         $this->actingAs($user)->get('/admin')
             ->assertOk()
-            ->assertSee('fi-sidebar', false)
+            ->assertSee('ct-topnav', false)
             ->assertSee('ct-wordmark', false)
             ->assertSee('aria-label="ClickTap"', false)
-            ->assertSee('Bienvenido a ClickTap')
+            ->assertSee('Registrar venta')
             ->assertSee('/admin/paginas', false)
             ->assertSee('/admin/clientes', false)
             ->assertDontSee('ct-shell', false);
@@ -42,40 +42,39 @@ class AdminUiTest extends TestCase
         $this->get('/')->assertRedirect('/admin')->assertDontSee('build/admin/');
     }
 
-    public function test_sidebar_displays_flat_navigation_without_removed_screens(): void
+    public function test_top_bar_displays_five_sections_without_removed_screens(): void
     {
         $user = User::factory()->make(['activo' => true]);
 
         $response = $this->actingAs($user)->get('/admin');
 
         $response->assertOk()
-            ->assertSee('fi-sidebar', false)
-            ->assertSee('ct-wordmark', false)
-            ->assertSee('ctSidebarMotion', false)
-            ->assertSee('Contraer menú')
-            ->assertSee('ct-sidebar-toggle', false)
-            ->assertSee('Resumen')
-            ->assertSee('Clientes')
-            ->assertSee('Páginas')
-            ->assertSee('Inventario')
+            ->assertSee('ctNavMotion', false)
+            ->assertSee('Cerrar sesión')
+            ->assertDontSee('fi-main-sidebar', false)
+            ->assertSeeInOrder(['ct-topnav', 'Inicio', 'Clientes', 'Páginas', 'Inventario', 'Finanzas'], false)
             ->assertDontSee('Stock de tarjetas')
-            ->assertSee('Contabilidad')
-            ->assertSee('Publicaciones')
-            ->assertSee('Configuración de precios')
             ->assertDontSee('Placas NFC')
             ->assertDontSee('Solicitudes')
-            ->assertDontSee('Cobros')
             ->assertSee('/admin/clientes', false)
-            ->assertSee('/admin/local-negocios', false)
-            ->assertSee('/admin/paginas', false)
+            ->assertSee('/admin/publicaciones-sitio', false)
             ->assertSee('/admin/inventario', false)
+            ->assertSee('/admin/contabilidad/resumen', false)
             ->assertDontSee('/admin/ventas', false)
-            ->assertSee('/admin/contabilidad', false)
             ->assertDontSee('/admin/placas-nfc', false)
             ->assertDontSee('/admin/solicitudes-cambio', false)
-            ->assertDontSee('/admin/cobros', false)
-            ->assertSee('/admin/publicaciones-sitio', false)
-            ->assertSee('/admin/configuracion-precios', false);
+            ->assertDontSee('/admin/cobros"', false);
+
+        $this->assertSame(5, substr_count($response->getContent(), "'ct-nav-link'") + preg_match_all('/class="ct-nav-link[ "]/', $response->getContent()));
+    }
+
+    public function test_finance_views_are_grouped_in_four_tabs(): void
+    {
+        $user = User::factory()->make(['activo' => true]);
+
+        $this->actingAs($user)->get('/admin/configuracion-precios')
+            ->assertOk()
+            ->assertSeeInOrder(['ct-tabs', 'Impuestos', 'Movimientos', 'Libros', 'Ajustes', 'ct-subtabs', 'Precios', 'Plan de cuentas', 'Clientes y proveedores'], false);
     }
 
     public function test_stock_tarjetas_and_contabilidad_screens_load_in_admin_panel(): void
@@ -84,26 +83,26 @@ class AdminUiTest extends TestCase
 
         $this->actingAs($user)->get('/admin/inventario')
             ->assertOk()
-            ->assertSee('fi-sidebar', false)
+            ->assertSee('ct-topnav', false)
             ->assertSee('Inventario');
 
         $this->actingAs($user)->get('/admin/contabilidad')->assertRedirect('/admin/contabilidad/resumen');
 
         $this->actingAs($user)->followingRedirects()->get('/admin/contabilidad')
             ->assertOk()
-            ->assertSee('fi-sidebar', false)
+            ->assertSee('ct-topnav', false)
             ->assertSee('IVA y F29')
             ->assertSee('Caja y márgenes');
     }
 
-    public function test_theme_css_uses_the_clicktap_celeste_palette_and_sidebar_rules(): void
+    public function test_theme_css_uses_the_clicktap_celeste_palette_and_top_bar_rules(): void
     {
         $themeCss = file_get_contents(public_path('build/admin/theme.css'));
 
         $this->assertStringContainsString('--ct-blue:#1559ee', $themeCss);
         $this->assertStringContainsString('--ct-celeste:#edf2fb', $themeCss);
-        $this->assertStringContainsString('fi-sidebar', $themeCss);
-        $this->assertStringContainsString('fi-sidebar-item-label', $themeCss);
+        $this->assertStringContainsString('ct-topnav', $themeCss);
+        $this->assertStringContainsString('ct-nav-link', $themeCss);
         $this->assertStringContainsString('ct-nav-indicator', $themeCss);
         $this->assertStringNotContainsString('#b6ff00', $themeCss);
     }

@@ -12,8 +12,17 @@ use Livewire\Component;
 
 class PublicationActivity extends Component
 {
+    private const PER_PAGE = 5;
+
     #[Locked]
     public ?string $pageId = null;
+
+    public int $historyPage = 1;
+
+    public function goToPage(int $page): void
+    {
+        $this->historyPage = max(1, $page);
+    }
 
     public function render(): View
     {
@@ -32,8 +41,14 @@ class PublicationActivity extends Component
         $sync = $syncEnabled ? app(CatalogSyncState::class)->status() : [];
         $latest = $activity[0] ?? null;
 
+        // El sondeo puede acortar la lista: la página pedida se ajusta a lo que hay.
+        $pages = max(1, (int) ceil(count($activity) / self::PER_PAGE));
+        $this->historyPage = min(max(1, $this->historyPage), $pages);
+
         return view('livewire.publication-activity', [
-            'activity' => $activity,
+            'activity' => array_slice($activity, ($this->historyPage - 1) * self::PER_PAGE, self::PER_PAGE),
+            'pages' => $pages,
+            'total' => count($activity),
             'syncEnabled' => $syncEnabled,
             'sync' => $sync,
             'publicationStatus' => $status,

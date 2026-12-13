@@ -60,11 +60,11 @@ class PaginaResource extends Resource
                 ->extraAttributes(['class' => 'ct-page-editor-grid'])
                 ->schema([
                     Forms\Components\Group::make([
-                        Forms\Components\View::make('filament.components.editor-navigation'),
                         Forms\Components\View::make('filament.components.business-research')
                             ->visible(fn (string $operation): bool => $operation === 'create'),
+                        Forms\Components\View::make('filament.components.editor-navigation'),
                         Forms\Components\Section::make('Página pública')
-                            ->extraAttributes(['x-show' => "editorTab === 'datos'"])
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'", 'class' => 'ct-sec-half'])
                             ->schema([
                                 Forms\Components\TextInput::make('nombre_publico')
                                     ->label('Nombre del local')
@@ -83,11 +83,17 @@ class PaginaResource extends Resource
                                     ->maxLength(255)
                                     ->unique(ignoreRecord: true)
                                     ->disabledOn('edit'),
-                                Forms\Components\Textarea::make('direccion_publica')
-                                    ->label('Dirección')
-                                    ->rows(2)
-                                    ->maxLength(255)
-                                    ->helperText('Puedes usar saltos de línea; se conservarán en la página publicada.'),
+                                Forms\Components\Textarea::make('descripcion')
+                                    ->label('Descripción')
+                                    ->rows(3)
+                                    ->helperText('Máximo 150 palabras. Se mostrará con texto justificado.')
+                                    ->rules([new PageDescription])
+                                    ->columnSpanFull(),
+                            ])->columns(['default' => 1, 'md' => 2]),
+
+                        Forms\Components\Section::make('Contacto')
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'", 'class' => 'ct-sec-half'])
+                            ->schema([
                                 Forms\Components\TextInput::make('telefono_publico')
                                     ->label('Teléfono')
                                     ->tel()
@@ -96,6 +102,20 @@ class PaginaResource extends Resource
                                     ->label('Correo')
                                     ->email()
                                     ->maxLength(255),
+                                Forms\Components\Textarea::make('direccion_publica')
+                                    ->label('Dirección')
+                                    ->rows(2)
+                                    ->maxLength(255)
+                                    ->helperText('Puedes usar saltos de línea; se conservarán en la página publicada.')
+                                    ->columnSpanFull(),
+                            ])->columns(['default' => 1, 'md' => 2]),
+
+                        Forms\Components\Section::make('Más detalles')
+                            ->extraAttributes(['x-show' => "editorTab === 'datos'"])
+                            ->description('Frase, horario y reseñas de Google. Opcional.')
+                            ->collapsible()
+                            ->collapsed()
+                            ->schema([
                                 Forms\Components\TextInput::make('contenido_extra.tagline')
                                     ->label('Frase bajo el nombre')
                                     ->maxLength(255)
@@ -126,13 +146,7 @@ class PaginaResource extends Resource
                                         }
                                         $set('enlaces', $links);
                                     }),
-                                Forms\Components\Textarea::make('descripcion')
-                                    ->label('Descripción')
-                                    ->rows(3)
-                                    ->helperText('Máximo 150 palabras. Se mostrará con texto justificado.')
-                                    ->rules([new PageDescription])
-                                    ->columnSpanFull(),
-                            ])->columns(2),
+                            ])->columns(['default' => 1, 'md' => 2]),
 
                         Forms\Components\Section::make('Logo')
                             ->extraAttributes(['x-show' => "editorTab === 'logo'"])
@@ -610,7 +624,6 @@ class PaginaResource extends Resource
                         ->columnSpan(['default' => 12, 'xl' => 7]),
 
                     Forms\Components\Group::make([
-                        Forms\Components\View::make('filament.components.editor-form-actions'),
                         Forms\Components\Section::make('Vista previa')
                             ->key('data.vista-previa-section')
                             ->headerActions([
@@ -624,6 +637,7 @@ class PaginaResource extends Resource
                                 Forms\Components\View::make('filament.components.pagina-live-preview'),
                             ]),
                     ])->extraAttributes(['class' => 'ct-editor-preview'])->columnSpan(['default' => 12, 'xl' => 5]),
+                    Forms\Components\View::make('filament.components.editor-form-actions'),
                 ]),
         ]);
     }

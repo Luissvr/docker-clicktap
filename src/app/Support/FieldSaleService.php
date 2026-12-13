@@ -26,6 +26,17 @@ class FieldSaleService
     /** Modos de cobro de una línea: combo de 1, combo de 2 u otra cantidad con su total. */
     public const MODES = ['una' => 1, 'dos' => 2];
 
+    public function createDraft(): string
+    {
+        $id = (string) Str::uuid();
+        $db = app(BusinessLedger::class)->connection();
+        $db->table('ventas')->insert(['id' => $id, 'estado' => 'borrador', 'registrado_por' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
+        app(PageSaleSnapshot::class)->invalidate($db);
+        app(BusinessLedger::class)->invalidateReads();
+
+        return $id;
+    }
+
     public function __construct(private BusinessLedger $ledger) {}
 
     /**

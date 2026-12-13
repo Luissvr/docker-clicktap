@@ -23,8 +23,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
@@ -263,12 +263,7 @@ class StockTarjetas extends Page
 
     public function createSale(): void
     {
-        $id = (string) Str::uuid();
-        $db = app(BusinessLedger::class)->connection();
-        $db->table('ventas')->insert(['id' => $id, 'estado' => 'borrador', 'registrado_por' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
-        app(PageSaleSnapshot::class)->invalidate($db);
-        app(BusinessLedger::class)->invalidateReads();
-        $this->openSale($id);
+        $this->openSale(app(FieldSaleService::class)->createDraft());
     }
 
     public function saveSale(): void

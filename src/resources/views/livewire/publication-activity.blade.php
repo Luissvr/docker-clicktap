@@ -6,6 +6,7 @@
         $cloudflareActive = ! empty($publicationStatus['tracking']);
         $latestState = $latestOperation['state'] ?? null;
     @endphp
+    <div class="ct-swipe-view">
     <section class="ct-connection-map" aria-label="Comunicación entre servicios">
         <div class="ct-connection-heading">
             <h3>Comunicación entre servicios</h3>
@@ -45,27 +46,68 @@
             </div>
         </div>
     </section>
-    <h3 class="ct-activity-list-title">Operaciones registradas</h3>
+    </div>
+
+    <div class="ct-swipe-view">
+    <h3 class="ct-activity-list-title">{{ $pageId ? 'Historial de la página' : 'Operaciones registradas' }}</h3>
     @forelse ($activity as $operation)
-        <article class="ct-activity-entry">
-            <div class="ct-activity-entry-head">
-                <strong>{{ $operation['name'] ?? 'Página' }}</strong>
-                <span>{{ str_replace('_', ' ', $operation['state'] ?? 'pendiente') }}</span>
+        @php
+            $state = $operation['state'] ?? 'pending';
+            [$stateLabel, $tone] = match ($state) {
+                'running' => ['Publicando', 'busy'],
+                'pending' => ['En espera', 'busy'],
+                'trackingTask', 'enviada' => ['Enviada', 'busy'],
+                'publicada' => ['Publicada', 'ok'],
+                'retirada' => ['Retirada', 'ok'],
+                'fallida', 'retirada_fallida' => ['Falló', 'error'],
+                default => [ucfirst(str_replace('_', ' ', $state)), 'idle'],
+            };
+            $requested = ! empty($operation['requested_at']) ? \Carbon\Carbon::parse($operation['requested_at'])->timezone('America/Santiago') : null;
+            $events = $operation['events'] ?? [];
+            $key = ($operation['id'] ?? $loop->index).'-'.$state;
+        @endphp
+        <article class="ct-op is-{{ $tone }}" wire:key="activity-{{ $key }}" x-data="{ expanded: false }" x-bind:class="{ 'is-open': expanded }">
+            <button type="button" class="ct-op-head" x-on:click="expanded = ! expanded" x-bind:aria-expanded="expanded.toString()">
+                <span class="ct-op-mark" aria-hidden="true">
+                    <x-filament::icon :icon="['ok' => 'heroicon-m-check', 'error' => 'heroicon-m-exclamation-triangle', 'busy' => 'heroicon-m-arrow-path', 'idle' => 'heroicon-m-minus'][$tone]" />
+                </span>
+                <span class="ct-op-title">
+                    <strong>{{ $operation['name'] ?? 'Página' }}</strong>
+                    <small>{{ ($operation['type'] ?? 'publish') === 'withdraw' ? 'Retirada del sitio' : 'Publicación' }}, {{ $requested?->format('d/m H:i') ?? 'sin fecha' }}</small>
+                </span>
+                <span class="ct-op-state">{{ $stateLabel }}</span>
+                <x-filament::icon icon="heroicon-m-chevron-down" class="ct-op-chevron" />
+            </button>
+
+            <div class="ct-op-body" x-show="expanded" x-cloak>
+                @if (! empty($operation['message']))<p>{{ $operation['message'] }}</p>@endif
+                @if (! empty($operation['diagnostic']))<p class="ct-activity-diagnostic"><strong>Detalle del error:</strong> {{ $operation['diagnostic'] }}</p>@endif
+                <dl>
+                    @if ($requested)<div><dt>Solicitada</dt><dd>{{ $requested->format('d/m/Y H:i:s') }}</dd></div>@endif
+                    @if (! empty($operation['commit']))<div><dt>Commit</dt><dd><code>{{ $operation['commit'] }}</code></dd></div>@endif
+                    @if (isset($operation['revision']))<div><dt>Revisión</dt><dd>{{ $operation['revision'] }}</dd></div>@endif
+                    @if (! empty($operation['deployment_id']))<div><dt>Despliegue</dt><dd><code>{{ $operation['deployment_id'] }}</code> {{ $operation['deployment_status'] ?? 'estado pendiente' }}</dd></div>@endif
+                    @if (! empty($operation['public_url']))<div><dt>URL verificada</dt><dd><a href="{{ $operation['public_url'] }}" target="_blank" rel="noopener noreferrer">{{ $operation['public_url'] }}</a> @if (isset($operation['http_status']))(HTTP {{ $operation['http_status'] }})@endif</dd></div>@endif
+                </dl>
+                @if ($events)
+                    <ol class="ct-op-log">
+                        @foreach ($events as $event)
+                            <li><time>{{ ! empty($event['at']) ? \Carbon\Carbon::parse($event['at'])->timezone('America/Santiago')->format('H:i:s') : '—' }}</time><span>{{ $event['message'] ?? 'Evento registrado' }}</span></li>
+                        @endforeach
+                    </ol>
+                @endif
             </div>
-            <p>{{ ($operation['type'] ?? 'publish') === 'withdraw' ? 'Retirada del sitio' : 'Publicación en producción' }} · Solicitada {{ ! empty($operation['requested_at']) ? \Carbon\Carbon::parse($operation['requested_at'])->timezone('America/Santiago')->format('d/m/Y H:i:s') : 'sin fecha' }}</p>
-            @if (! empty($operation['commit']))<p>Commit: <code>{{ $operation['commit'] }}</code></p>@endif
-            @if (isset($operation['revision']))<p>Revisión de página: {{ $operation['revision'] }}</p>@endif
-            @if (! empty($operation['deployment_id']))<p>Despliegue: <code>{{ $operation['deployment_id'] }}</code> · {{ $operation['deployment_status'] ?? 'estado pendiente' }}</p>@endif
-            @if (! empty($operation['public_url']))<p>URL verificada: <a href="{{ $operation['public_url'] }}" target="_blank" rel="noopener noreferrer" class="underline">{{ $operation['public_url'] }}</a> @if (isset($operation['http_status']))· HTTP {{ $operation['http_status'] }}@endif</p>@endif
-            @if (! empty($operation['message']))<p>{{ $operation['message'] }}</p>@endif
-            @if (! empty($operation['diagnostic']))<p class="ct-activity-diagnostic"><strong>Detalle del error:</strong> {{ $operation['diagnostic'] }}</p>@endif
-            <ol>
-                @foreach ($operation['events'] ?? [] as $event)
-                    <li><time>{{ ! empty($event['at']) ? \Carbon\Carbon::parse($event['at'])->timezone('America/Santiago')->format('H:i:s') : '—' }}</time><span>{{ $event['message'] ?? 'Evento registrado' }}</span></li>
-                @endforeach
-            </ol>
         </article>
     @empty
-        <p>{{ $pageId ? 'Aún no hay operaciones registradas para esta página.' : 'Aún no hay operaciones registradas.' }}</p>
+        <p class="ct-status-muted">{{ $pageId ? 'Aún no hay operaciones registradas para esta página.' : 'Aún no hay operaciones registradas.' }}</p>
     @endforelse
+
+    @if ($pages > 1)
+        <nav class="ct-activity-pager" aria-label="Páginas del historial">
+            <button type="button" wire:click="goToPage({{ $historyPage - 1 }})" @disabled($historyPage === 1)>Anterior</button>
+            <span>{{ $historyPage }} de {{ $pages }} <small>({{ $total }} operaciones)</small></span>
+            <button type="button" wire:click="goToPage({{ $historyPage + 1 }})" @disabled($historyPage === $pages)>Siguiente</button>
+        </nav>
+    @endif
+    </div>
 </div>

@@ -1,5 +1,5 @@
 # 05 — Publicación, retiro y seguimiento
-Última revisión: 2026-11-09 · Estado: ✅ en pruebas / 🟡 sin verificar contra GitHub y Cloudflare reales
+Última revisión: 2026-12-12 · Estado: ✅ en pruebas / 🟡 sin verificar contra GitHub y Cloudflare reales
 
 ## Objetivo
 Llevar las páginas activas al repositorio Astro (GitHub), que Cloudflare Pages despliega, y poder retirarlas con evidencia.
@@ -48,10 +48,13 @@ Administrador; worker de publicación; GitHub; Cloudflare Pages.
 | PUB-41 | Mostrar el botón de conexión con la cola y el worker, y anunciar los cambios de estado a la lista. | ✅ | PublicacionesSitioTest: connection_button_shows_the_queue_and_worker_signal, connection_button_announces_status_changes_to_the_page_list |
 | PUB-42 | Dibujar el mapa de conexiones solo con enlaces de servicios configurados. | ✅ | PublicacionesSitioTest: activity_connection_map_uses_configured_service_links_only |
 | PUB-43 | Mantener la selección en el navegador para que clics rápidos no disparen renders en el servidor. | ✅ | PublicacionesSitioTest: selection_is_kept_in_the_browser_so_fast_clicks_do_not_trigger_server_renders |
+| PUB-44 | Abrir Conexión como ventana modal (hoja inferior en el teléfono), con el diagrama animado: un pulso recorre los enlaces y el flujo es continuo mientras hay una operación; respeta «reducir movimiento». | 🟡 | Manual (escritorio y 375 px). |
+| PUB-46 | Repartir Conexión en tres vistas (Estado, Despliegues, Historial) que se cambian con las pestañas o deslizando de lado; cada operación es una tarjeta que al tocarla muestra su detalle y su registro. | 🟡 | Manual (375 px). |
+| PUB-45 | Paginar el historial de operaciones de cinco en cinco. | ✅ | PublicacionesSitioTest: activity_history_is_paginated_by_five |
 
 ## Reglas de negocio
 - Guardar no es publicar. No se afirma que Cloudflare sirve una página sin evidencia (PUB-30/31).
 - La primera publicación de borradores está permitida aunque no estén en `publication_slugs`.
 
 ## Limitaciones y pendientes
-La cola usa el almacén de archivos (`CLICKTAP_PUBLICATION_STORE`): no es durable ni sirve para varias instancias (PEN-08). Publicación real sin verificar (PUB-32). Animación Hyperframes sin completar.
+La cola usa el almacén de archivos (`CLICKTAP_PUBLICATION_STORE`): no es durable ni sirve para varias instancias (PEN-08). Publicación real sin verificar (PUB-32).

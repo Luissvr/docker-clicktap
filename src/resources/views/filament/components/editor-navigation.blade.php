@@ -45,7 +45,7 @@
 >
 <nav class="ct-editor-navigation" aria-label="Secciones del editor">
     @foreach (['datos' => 'Datos', 'logo' => 'Logo', 'enlaces' => 'Enlaces', 'apariencia' => 'Apariencia'] as $key => $label)
-        <button type="button" x-on:click="editorTab = editorTab === @js($key) && !desktopEditor ? null : @js($key)" x-bind:aria-current="desktopEditor && editorTab === @js($key) ? 'step' : null" x-bind:aria-expanded="!desktopEditor ? String(editorTab === @js($key)) : null" x-bind:aria-pressed="desktopEditor ? editorTab === @js($key) : null" x-bind:class="{ 'is-active': editorTab === @js($key) }"><span>{{ $label }}</span><svg class="ct-editor-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" x-on:click="editorTab = @js($key)" x-bind:aria-pressed="String(editorTab === @js($key))" x-bind:class="{ 'is-active': editorTab === @js($key) }">{{ $label }}</button>
     @endforeach
 </nav>
 <template x-teleport=".fi-page .fi-header">
